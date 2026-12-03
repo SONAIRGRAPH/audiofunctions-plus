@@ -3,23 +3,103 @@ import { Description, Dialog, DialogPanel, DialogTitle } from "@headlessui/react
 import { useGraphContext } from "../../../context/GraphContext";
 import { useInfoToast } from "../../../context/InfoToastContext";
 
+const FIELDS = ["xMin", "xMax", "yMin", "yMax"];
+const AXIS_FIELDS = { x: ["xMin", "xMax"], y: ["yMin", "yMax"] };
+const axisOf = (field) => field[0];
+
+/** Accepts a decimal comma as well, since many users type "0,5". */
+const parseBound = (text) => {
+    const normalized = String(text).trim().replace(",", ".");
+    return normalized === "" ? NaN : Number(normalized);
+};
+
+/** Drops float noise such as 0.30000000000000004 from a suggested limit. */
+const formatLimit = (value) => String(Number(value.toPrecision(12)));
+
+/**
+ * Field names, on screen and for screen readers alike. With a space, so a
+ * screen reader reads "y max" instead of one odd word "Ymax"; and since the
+ * visible name is the accessible name, speech control ("click y max") works
+ * too (WCAG 2.5.3 Label in Name).
+ */
+const LABELS = { xMin: "x min", xMax: "x max", yMin: "y min", yMax: "y max" };
+
+/**
+ * Where each field sits in the cross layout, and how its error message is
+ * sized and aligned. The order in the DOM -- and so for Tab and screen
+ * readers -- is always x min, x max, y min, y max: the pairs stay together.
+ * Only the wide layout (@md) places them as a cross like the graph, through
+ * explicit grid cells; narrower, they are one per row in that same order.
+ *
+ * The field box is as wide as its label and input need (fonts and text size
+ * vary). In the cross, the message is wider than the box and aligned to it:
+ * y min and y max have their row to themselves and center; x min's message
+ * grows to the left, x max's to the right, so the two never collide. Its
+ * wrapper has `contain: inline-size`, so the message never widens the cell --
+ * the fields stay put when an error appears. Narrow, both simply take the full
+ * width.
+ */
+const FIELD_PLACEMENT = {
+    xMin: {
+        cell: "@md:col-start-1 @md:row-start-2 @md:justify-self-end",
+        align: "justify-end",
+        width: "w-full @md:w-52",
+    },
+    xMax: {
+        cell: "@md:col-start-3 @md:row-start-2 @md:justify-self-start",
+        align: "justify-start",
+        width: "w-full @md:w-52",
+    },
+    yMin: {
+        cell: "@md:col-span-3 @md:row-start-3 @md:justify-self-center",
+        align: "justify-center",
+        width: "w-full @md:w-72",
+    },
+    yMax: {
+        cell: "@md:col-span-3 @md:row-start-1 @md:justify-self-center",
+        align: "justify-center",
+        width: "w-full @md:w-72",
+    },
+};
+
+const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+
+const toDraft = (bounds) =>
+    Object.fromEntries(FIELDS.map((field) => [field, String(bounds[field])]));
+
+/**
+ * Close behaviour, the same for every dialog:
+ *   Save button, Enter in a field, click outside  -> keep the changes
+ *   Cancel button, Escape                         -> restore the bounds from opening
+ *
+ * The fields edit a local draft. The graph previews it live, but only once all
+ * four values are valid, so it never receives an empty or reversed range.
+ */
 const ChangeGraphBoundDialog = ({ isOpen, onClose }) => {
     const { graphBounds, setGraphBounds, focusChart, graphSettings } = useGraphContext();
     const { showInfoToast } = useInfoToast();
     const graphBoundsBackup = useRef(null);
-    const [inputErrors, setInputErrors] = useState({});
+    const inputRefs = useRef({});
+    const [draft, setDraft] = useState(() => toDraft(graphBounds));
+    // Errors show for a field once it was left or a save was tried, not while typing
+    const [touched, setTouched] = useState({});
+    // A range error belongs to the whole axis, so it is shown once: at the field
+    // of that axis the user is working in. It follows focus between min and max.
+    const [axisField, setAxisField] = useState({ x: "xMax", y: "yMax" });
     const [statusMessage, setStatusMessage] = useState('');
 
-    // Check if there are any errors that prevent saving
-    const hasErrors = Object.keys(inputErrors).length > 0;
+    const minDiff = graphSettings?.minBoundDifference || 0.1;
+    const maxDiff = graphSettings?.maxBoundDifference || 100;
 
     useEffect(() => {
         if (isOpen) {
-            graphBoundsBackup.current = graphBounds; // backup current graphBounds
-            setInputErrors({}); // Clear errors when opening dialog
-            // console.log("Open: ", graphBoundsBackup.current);
-            announceStatus("Graph bounds dialog opened. Use Tab to navigate between fields.");
+            graphBoundsBackup.current = graphBounds;
+            setDraft(toDraft(graphBounds));
+            setTouched({});
+            setAxisField({ x: "xMax", y: "yMax" });
         }
+        // Only on opening: later graphBounds changes are this dialog's own preview
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen]);
 
     // Announce status changes to screen readers
@@ -28,237 +108,193 @@ const ChangeGraphBoundDialog = ({ isOpen, onClose }) => {
         setTimeout(() => setStatusMessage(''), 3000);
     };
 
-    // Validation functions
-    const validateBoundValue = (value, field) => {
-        const errors = [];
-
-        // Check if value is empty or just a minus sign
-        if (value === '' || value === '-') {
-            errors.push("Value cannot be empty");
-            return errors;
+    const validateBoundValue = (text) => {
+        if (String(text).trim() === '' || String(text).trim() === '-') {
+            return ["Value cannot be empty"];
         }
-
-        // Check if it's a valid number
-        const numValue = parseFloat(value);
-        if (isNaN(numValue)) {
-            errors.push("Must be a valid number");
-            return errors;
-        }
-
-        // Check for infinite values
-        if (!isFinite(numValue)) {
-            errors.push("Value cannot be infinite");
-            return errors;
-        }
-
-        return errors;
+        const value = parseBound(text);
+        if (isNaN(value)) return ["Must be a valid number"];
+        if (!isFinite(value)) return ["Value cannot be infinite"];
+        return [];
     };
 
-    const validateBounds = (bounds) => {
-        const errors = {};
+    /**
+     * `fields`: problems of a single value (empty, not a number), shown at that field.
+     * `axes`: problems of a range (order, too small, too large), shown once per axis.
+     * A range is only checked when both of its values are numbers.
+     */
+    const validateBounds = (values) => {
+        const fields = {};
+        FIELDS.forEach((field) => {
+            const fieldErrors = validateBoundValue(values[field]);
+            if (fieldErrors.length > 0) fields[field] = fieldErrors;
+        });
 
-        // Get min and max bound differences from graph settings
-        const minDiff = graphSettings?.minBoundDifference || 0.1;
-        const maxDiff = graphSettings?.maxBoundDifference || 100;
-
-        // Validate individual fields
-        ['xMin', 'xMax', 'yMin', 'yMax'].forEach(field => {
-            const fieldErrors = validateBoundValue(bounds[field], field);
-            if (fieldErrors.length > 0) {
-                errors[field] = fieldErrors;
+        const axes = {};
+        Object.entries(AXIS_FIELDS).forEach(([axis, [min, max]]) => {
+            if (fields[min] || fields[max]) return;
+            const lo = parseBound(values[min]);
+            const hi = parseBound(values[max]);
+            if (lo >= hi) {
+                axes[axis] = { kind: "order", lo, hi };
+            } else if (hi - lo < minDiff) {
+                axes[axis] = { kind: "small", lo, hi };
+            } else if (hi - lo > maxDiff) {
+                axes[axis] = { kind: "large", lo, hi };
             }
         });
 
-        // If individual validations passed, check relationships
-        if (Object.keys(errors).length === 0) {
-            const xMin = parseFloat(bounds.xMin);
-            const xMax = parseFloat(bounds.xMax);
-            const yMin = parseFloat(bounds.yMin);
-            const yMax = parseFloat(bounds.yMax);
-
-            // Check if min values are less than max values FIRST
-            const xOrderCorrect = xMin < xMax;
-            const yOrderCorrect = yMin < yMax;
-
-            if (!xOrderCorrect) {
-                errors.xMin = errors.xMin || [];
-                errors.xMax = errors.xMax || [];
-                errors.xMin.push("xMin must be less than xMax");
-                errors.xMax.push("xMax must be greater than xMin");
-            }
-
-            if (!yOrderCorrect) {
-                errors.yMin = errors.yMin || [];
-                errors.yMax = errors.yMax || [];
-                errors.yMin.push("yMin must be less than yMax");
-                errors.yMax.push("yMax must be greater than yMin");
-            }
-
-            // Only check ranges if the order is correct
-            if (xOrderCorrect) {
-                const xRange = xMax - xMin;
-
-                if (xRange < minDiff) {
-                    errors.xMin = errors.xMin || [];
-                    errors.xMax = errors.xMax || [];
-                    errors.xMin.push(`X range is too small (minimum ${minDiff})`);
-                    errors.xMax.push(`X range is too small (minimum ${minDiff})`);
-                }
-
-                if (xRange > maxDiff) {
-                    errors.xMin = errors.xMin || [];
-                    errors.xMax = errors.xMax || [];
-                    errors.xMin.push(`X range is too large (maximum ${maxDiff})`);
-                    errors.xMax.push(`X range is too large (maximum ${maxDiff})`);
-                }
-            }
-
-            if (yOrderCorrect) {
-                const yRange = yMax - yMin;
-
-                if (yRange < minDiff) {
-                    errors.yMin = errors.yMin || [];
-                    errors.yMax = errors.yMax || [];
-                    errors.yMin.push(`Y range is too small (minimum ${minDiff})`);
-                    errors.yMax.push(`Y range is too small (minimum ${minDiff})`);
-                }
-
-                if (yRange > maxDiff) {
-                    errors.yMin = errors.yMin || [];
-                    errors.yMax = errors.yMax || [];
-                    errors.yMin.push(`Y range is too large (maximum ${maxDiff})`);
-                    errors.yMax.push(`Y range is too large (maximum ${maxDiff})`);
-                }
-            }
-        }
-
-        return errors;
+        return { fields, axes };
     };
 
+    const isValid = ({ fields, axes }) =>
+        Object.keys(fields).length === 0 && Object.keys(axes).length === 0;
+
+    const validation = validateBounds(draft);
+
+    /**
+     * The range error, worded for the field that shows it: what is wrong, and
+     * which value this field needs, given the other field of the axis.
+     */
+    const rangeMessage = (axis, field, { kind, lo, hi }) => {
+        const names = LABELS;
+        const [min, max] = AXIS_FIELDS[axis];
+        const label = axis.toUpperCase();
+        const problem = {
+            order: `${capitalize(names[min])} must be less than ${names[max]}`,
+            small: `${label} range is too small (minimum ${minDiff})`,
+            large: `${label} range is too large (maximum ${maxDiff})`,
+        }[kind];
+
+        // Reversed or too small: max has to go up / min down; too large: the opposite
+        const hint = field === max
+            ? (kind === "large"
+                ? `Set ${names[max]} to ${formatLimit(lo + maxDiff)} or lower`
+                : `Set ${names[max]} to ${formatLimit(lo + minDiff)} or higher`)
+            : (kind === "large"
+                ? `Set ${names[min]} to ${formatLimit(hi - maxDiff)} or higher`
+                : `Set ${names[min]} to ${formatLimit(hi - minDiff)} or lower`);
+
+        return `${problem}. ${hint}`;
+    };
+
+    /** Every error of a field: its own, plus its axis's range error if it carries it. */
+    const errorsFor = (field) => {
+        const axis = axisOf(field);
+        const axisError = validation.axes[axis] && axisField[axis] === field
+            ? [rangeMessage(axis, field, validation.axes[axis])]
+            : [];
+        return [...(validation.fields[field] || []), ...axisError];
+    };
+
+    // A range error shows as soon as either field of its axis was touched
+    const isShown = (field) =>
+        touched[field] || AXIS_FIELDS[axisOf(field)].some((f) => touched[f] && validation.axes[axisOf(field)]);
+
+    const closeDialog = () => {
+        onClose();
+        setTimeout(() => focusChart(), 100);
+    };
+
+    // Cancel button and Escape
     const handleCancel = () => {
-        // console.log("Cancel: ", graphBoundsBackup.current);
         if (graphBoundsBackup.current !== null) {
-            setGraphBounds(graphBoundsBackup.current); // reuse old graph bounds
+            setGraphBounds(graphBoundsBackup.current);
         }
-        setInputErrors({}); // Clear errors when canceling
-        onClose();
         showInfoToast("Changes discarded", 1500);
-        setTimeout(() => focusChart(), 100);
+        closeDialog();
     };
 
-    const handleAccept = () => {
-        // Prevent saving if there are errors
-        if (hasErrors) {
-            announceStatus("Cannot save: Please fix all errors before saving.");
+    // Save button, Enter in a field and click outside
+    const handleSave = () => {
+        const invalid = FIELDS.filter((field) => errorsFor(field).length > 0);
+        if (invalid.length > 0) {
+            // Stay open: show every error and put the user on the first one
+            setTouched(Object.fromEntries(FIELDS.map((field) => [field, true])));
+            const first = invalid[0];
+            announceStatus(`Cannot save. Error in ${LABELS[first]}: ${errorsFor(first).join('. ')}`);
+            inputRefs.current[first]?.focus();
             return;
         }
 
-        onClose();
-        showInfoToast("Graph bounds updated", 1500);
-        setTimeout(() => focusChart(), 100);
+        const backup = graphBoundsBackup.current;
+        const changed = !backup || FIELDS.some((field) => parseBound(draft[field]) !== backup[field]);
+        if (changed) showInfoToast("Graph bounds updated", 1500);
+        closeDialog();
     };
 
-    const handleClose = () => {
-        if (hasErrors) {
-            announceStatus("Graph bounds have errors. Changes discarded.");
-            handleCancel();
-            return;
-        }
-
-        onClose();
-        setTimeout(() => focusChart(), 100);
+    const handleFocus = (field) => {
+        // The axis's range error moves to the field the user is now in
+        setAxisField((prev) => ({ ...prev, [axisOf(field)]: field }));
     };
 
-    const handleNumberChange = (field, value) => {
-        // Allow empty strings, minus signs and valid numbers during typing
-        if (value === '' || value === '-' || !isNaN(parseFloat(value))) {
-            const newBounds = {
-                ...graphBounds,
-                [field]: value === '' || value === '-' ? value : parseFloat(value)
-            };
-            setGraphBounds(newBounds);
+    const handleChange = (field, text) => {
+        const next = { ...draft, [field]: text };
+        setDraft(next);
 
-            // Validate in real-time but only show errors after user interaction
-            const errors = validateBounds(newBounds);
-            setInputErrors(errors);
+        // Live preview, but only with a complete, valid set of bounds
+        if (isValid(validateBounds(next))) {
+            setGraphBounds(Object.fromEntries(FIELDS.map((f) => [f, parseBound(next[f])])));
         }
     };
 
-    const handleBlur = (field, value) => {
-        // On blur, ensure a valid value is set
-        let finalValue = value;
+    const handleBlur = (field, event) => {
+        setTouched((prev) => ({ ...prev, [field]: true }));
 
-        if (value === '' || value === '-') {
-            finalValue = 0;
-            const newBounds = { ...graphBounds, [field]: 0 };
-            setGraphBounds(newBounds);
-        }
-
-        // Validate after blur to show any errors
-        const currentBounds = { ...graphBounds, [field]: finalValue };
-        const errors = validateBounds(currentBounds);
-        setInputErrors(errors);
-
-        if (errors[field]) {
-            announceStatus(`Error in ${field}: ${errors[field].join('. ')}`);
+        // Moving to the other field of the same axis takes the range error along;
+        // the screen reader reads it there via aria-describedby, so announce only
+        // the field's own errors in that case.
+        const next = event.relatedTarget;
+        const staysOnAxis = AXIS_FIELDS[axisOf(field)].some(
+            (f) => f !== field && inputRefs.current[f] === next
+        );
+        const messages = staysOnAxis ? (validation.fields[field] || []) : errorsFor(field);
+        if (messages.length > 0) {
+            announceStatus(`Error in ${LABELS[field]}: ${messages.join('. ')}`);
         }
     };
 
-    const handleKeyDown = (e) => {
-        // Enter: Try to save
-        if (e.key === 'Enter') {
-            e.preventDefault();
-            handleAccept();
-        }
-        // Escape: Cancel
-        if (e.key === 'Escape') {
-            e.preventDefault();
+    // Headless UI reports Escape and an outside click through the same onClose.
+    // Escape is caught here first: preventDefault() makes Headless UI skip it,
+    // so onClose only ever means "clicked outside".
+    const handleDialogKeyDown = (event) => {
+        if (event.key === 'Escape') {
+            event.preventDefault();
             handleCancel();
         }
     };
 
-    // Keyboard shortcuts
-    useEffect(() => {
-        if (isOpen) {
-            document.addEventListener('keydown', handleKeyDown);
-            return () => document.removeEventListener('keydown', handleKeyDown);
-        }
-    }, [isOpen, hasErrors]);
-
-    const renderBoundInput = (field, label, id) => {
-        const hasError = inputErrors[field] && inputErrors[field].length > 0;
-        const errorMessage = hasError ? inputErrors[field].join('. ') : null;
+    const renderBoundInput = (field, id) => {
+        const fieldErrors = isShown(field) ? errorsFor(field) : [];
+        const hasError = fieldErrors.length > 0;
 
         return (
-            <div className="w-32"> {/* Fixed width container for input */}
+            <div className={`flex flex-col ${FIELD_PLACEMENT[field].cell}`}>
                 <div className={`text-input-outer ${hasError ? 'error-border error-input' : ''}`}>
-                    <div className="text-input-label">
-                        {label}:
-                    </div>
+                    <label htmlFor={id} className="text-input-label whitespace-nowrap shrink-0">
+                        {LABELS[field]}:
+                    </label>
                     <input
+                        ref={(element) => { inputRefs.current[field] = element; }}
                         id={id}
-                        type="number"
-                        step="any"
-                        value={graphBounds[field]}
-                        onChange={(e) => handleNumberChange(field, e.target.value)}
-                        onBlur={(e) => handleBlur(field, e.target.value)}
-                        onKeyDown={handleKeyDown}
-                        aria-label={label}
+                        type="text"
+                        inputMode="decimal"
+                        autoComplete="off"
+                        value={draft[field]}
+                        onChange={(e) => handleChange(field, e.target.value)}
+                        onFocus={() => handleFocus(field)}
+                        onBlur={(e) => handleBlur(field, e)}
                         aria-invalid={hasError ? 'true' : 'false'}
-                        aria-errormessage={hasError ? `${id}-error` : undefined}
-                        className="text-input-inner"
+                        aria-describedby={hasError ? `${id}-error` : undefined}
+                        className="text-input-inner min-w-0 flex-1 @md:flex-none"
                     />
                 </div>
                 {hasError && (
-                    <div
-                        id={`${id}-error`}
-                        className="error-message mt-1 text-sm break-words w-40 -ml-4"
-                        role="alert"
-                        aria-live="assertive"
-                        aria-atomic="true"
-                    >
-                        <span className="error-icon" aria-hidden="true">⚠️</span>
-                        {errorMessage}
+                    <div className={`flex ${FIELD_PLACEMENT[field].align} [contain:inline-size]`}>
+                        <div className={`error-message mt-1 text-sm break-words shrink-0 ${FIELD_PLACEMENT[field].width}`}>
+                            <span className="error-icon" aria-hidden="true">⚠️</span>
+                            <span id={`${id}-error`}>{fieldErrors.join('. ')}</span>
+                        </div>
                     </div>
                 )}
             </div>
@@ -268,7 +304,8 @@ const ChangeGraphBoundDialog = ({ isOpen, onClose }) => {
     return (
         <Dialog
             open={isOpen}
-            onClose={handleClose}
+            onClose={handleSave}
+            onKeyDown={handleDialogKeyDown}
             aria-modal="true"
             role="dialog"
             aria-labelledby="dialog-title"
@@ -278,10 +315,10 @@ const ChangeGraphBoundDialog = ({ isOpen, onClose }) => {
             <div className="fixed inset-0 flex items-center justify-center p-4 sm:p-6">
                 <DialogPanel className="w-full max-w-lg bg-background rounded-lg p-6 shadow-lg">
                     <DialogTitle id="dialog-title" className="text-lg font-bold text-titles">
-                        Change Graph-Bound
+                        Set View
                     </DialogTitle>
                     <Description id="dialog-description" className="text-descriptions">
-                        Here you can edit the displayed graph bounds. Press Enter to save, Escape to cancel.
+                        Here you can edit the displayed graph bounds. Each range must be between {minDiff} and {maxDiff} wide. Press Enter to save, Escape to cancel.
                     </Description>
 
                     {/* Live region for status announcements */}
@@ -294,46 +331,54 @@ const ChangeGraphBoundDialog = ({ isOpen, onClose }) => {
                         {statusMessage}
                     </div>
 
-                    <br />
+                    {/* A form, so Enter in any field saves */}
+                    <form
+                        noValidate
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            handleSave();
+                        }}
+                    >
+                        <br />
 
-                    <div className="grid grid-cols-3 gap-4 items-center" role="group" aria-label="Graph bounds inputs">
-                        {/* yMax oben in der Mitte */}
-                        <div className="col-span-3 flex justify-center">
-                            {renderBoundInput('yMax', 'Ymax', 'maxY')}
+                        {/*
+                          Wide enough (@md, 28rem of dialog content): a cross like the
+                          graph -- y max on top, x min and x max beside each other,
+                          y min below (cells in FIELD_PLACEMENT). Narrower (small
+                          windows, high zoom, large text): one field per row at full
+                          width, so nothing has to scroll sideways (WCAG 1.4.10
+                          Reflow). A container query, so it follows the dialog's
+                          real width. Either way the DOM order is x min, x max,
+                          y min, y max.
+                        */}
+                        <div className="@container" role="group" aria-label="Graph bounds inputs">
+                            <div className="flex flex-col gap-4 @md:grid @md:grid-cols-[1fr_4rem_1fr] @md:gap-x-0">
+                                {renderBoundInput('xMin', 'minX')}
+                                {renderBoundInput('xMax', 'maxX')}
+                                {renderBoundInput('yMin', 'minY')}
+                                {renderBoundInput('yMax', 'maxY')}
+                            </div>
                         </div>
 
-                        {/* xMin und xMax zentriert */}
-                        <div className="col-span-3 flex justify-center gap-16">
-                            {renderBoundInput('xMin', 'Xmin', 'minX')}
-                            {renderBoundInput('xMax', 'Xmax', 'maxX')}
+                        <br />
+
+                        <div className="flex justify-end items-center mt-4 gap-2" role="group" aria-label="Dialog controls">
+                            <button
+                                type="button"
+                                onClick={handleCancel}
+                                className="btn-secondary"
+                            >
+                                Cancel
+                            </button>
+
+                            <button
+                                type="submit"
+                                className="btn-primary"
+                            >
+                                Save
+                            </button>
                         </div>
-
-                        {/* yMin unten in der Mitte */}
-                        <div className="col-span-3 flex justify-center">
-                            {renderBoundInput('yMin', 'Ymin', 'minY')}
-                        </div>
-                    </div>
-
-                    <br />
-
-                    <div className="flex justify-end items-center mt-4 gap-2" role="group" aria-label="Dialog controls">
-                        <button
-                            onClick={handleCancel}
-                            className="btn-secondary"
-                        >
-                            Cancel
-                        </button>
-
-                        <button
-                            onClick={handleAccept}
-                            className="btn-primary"
-                            disabled={hasErrors}
-                            aria-disabled={hasErrors}
-                            title={hasErrors ? "Please fix all errors before saving" : "Save changes and close"}
-                        >
-                            Accept
-                        </button>
-                    </div>
+                    </form>
                 </DialogPanel>
             </div>
         </Dialog>
