@@ -1212,6 +1212,12 @@ const GraphView = () => {
       }}
       onPointerDown={() => {
         ensureToneStarted();
+        // JSXGraph cancels pointerdown on the board, so a click would not move focus
+        // here: keyboard input stayed with the last clicked button (e.g. Space muted
+        // sound instead of playing). Focus explicitly so chart keys work again.
+        if (document.activeElement !== wrapperRef.current) {
+          wrapperRef.current?.focus({ preventScroll: true });
+        }
       }}
       onBlur={(e) => {
         e.target.style.borderColor = 'transparent';
