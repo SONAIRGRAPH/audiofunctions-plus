@@ -1,6 +1,6 @@
 import { Volume2, VolumeX, MapPin, Eye, Play, CirclePlay, MousePointer, MousePointerBan, SquareActivity, ChartSpline, CircleGauge, List, ZoomIn, ZoomOut,
   SwatchBook, SlidersHorizontal, SlidersVertical, Plus, Edit, Palette, SunMoon, Sun, Moon,
-  ChartArea, FileChartLine, FilePlus, Trash2, StepForward, StepBack, FastForward, Rewind, Import, Share2, FileUp, FileDown, ArrowRightFromLine, ArrowLeftFromLine, RotateCcw, Music, Ruler, HelpCircle, Info, Target, Move } from "lucide-react"
+  ChartArea, FileChartLine, FilePlus, Trash2, StepForward, StepBack, FastForward, Rewind, Import, Share2, FileUp, FileDown, ArrowRightFromLine, ArrowLeftFromLine, ArrowLeftToLine, ArrowRightToLine,RotateCcw, Music, Ruler, HelpCircle, Info, Target, Move } from "lucide-react"
 import { useGraphContext } from "../../context/GraphContext";
 import { useMixer } from "../../context/MixerContext";
 import { getFunctionNameN, getFunctionInstrumentN, getActiveFunctions, getLandmarksN } from "../../utils/graphObjectOperations";
@@ -212,6 +212,23 @@ export const usePaletteItems = () => {
           keywords: toKeywords("zoom, out, farther, shrink, reduce, scale, view, overview"),
           perform: run("zoom-out"),
           icon: <ZoomOut />,
+        },
+
+        {
+          // Ids match hotkeys.js, so the palette shows Home / End as shortcut
+          id: "cursor-start",
+          label: "Move Cursor to Left Edge",
+          keywords: toKeywords("cursor, jump, move, go, left, start, beginning, first, edge, border, boundary, xmin, home, pos1"),
+          perform: run("cursor-start"),
+          icon: <ArrowLeftToLine />,
+        },
+
+        {
+          id: "cursor-end",
+          label: "Move Cursor to Right Edge",
+          keywords: toKeywords("cursor, jump, move, go, right, end, last, finish, edge, border, boundary, xmax"),
+          perform: run("cursor-end"),
+          icon: <ArrowRightToLine />,
         },
 
         {
