@@ -16,6 +16,9 @@ const LIBRARIES = [
   { name: "Vite", purpose: "Build Tool & Dev Server", url: "https://vitejs.dev", host: "vitejs.dev" },
 ];
 
+/** Screen reader hint on buttons that open a new tab. */
+const NewTabHint = () => <span className="sr-only">(opens in new tab)</span>;
+
 /** Collapsible section, styled like the advanced options in Export and Share. */
 const Disclosure = ({ title, children }) => (
   <details className="group">
@@ -105,6 +108,7 @@ const AboutDialog = ({ isOpen, onClose }) => {
                       >
                         <ExternalLink className="w-3 h-3" aria-hidden="true" />
                         Project Information
+                        <NewTabHint />
                       </button>
 
                       <button
@@ -114,6 +118,7 @@ const AboutDialog = ({ isOpen, onClose }) => {
                       >
                         <Github className="w-4 h-4" aria-hidden="true" />
                         View on GitHub
+                        <NewTabHint />
                       </button>
                     </div>
                   </div>
@@ -220,6 +225,7 @@ const AboutDialog = ({ isOpen, onClose }) => {
                         >
                           <ExternalLink className="w-3 h-3" aria-hidden="true" />
                           View Full License
+                          <NewTabHint />
                         </button>
                       </div>
                     </div>
@@ -242,6 +248,7 @@ const AboutDialog = ({ isOpen, onClose }) => {
                           className="text-xs text-primary hover:opacity-80 underline transition-opacity"
                         >
                           {host}
+                          <NewTabHint />
                         </button>
                       </div>
                     ))}
