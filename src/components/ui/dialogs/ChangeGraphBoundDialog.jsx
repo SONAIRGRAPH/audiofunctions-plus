@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Description, Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
 import { useGraphContext } from "../../../context/GraphContext";
 import { useInfoToast } from "../../../context/InfoToastContext";
+import { useEscapeToCancel, useStatusMessage } from "./dialogUtils";
 
 const FIELDS = ["xMin", "xMax", "yMin", "yMax"];
 const AXIS_FIELDS = { x: ["xMin", "xMax"], y: ["yMin", "yMax"] };
@@ -86,7 +87,7 @@ const ChangeGraphBoundDialog = ({ isOpen, onClose }) => {
     // A range error belongs to the whole axis, so it is shown once: at the field
     // of that axis the user is working in. It follows focus between min and max.
     const [axisField, setAxisField] = useState({ x: "xMax", y: "yMax" });
-    const [statusMessage, setStatusMessage] = useState('');
+    const [statusMessage, announceStatus] = useStatusMessage();
 
     const minDiff = graphSettings?.minBoundDifference || 0.1;
     const maxDiff = graphSettings?.maxBoundDifference || 100;
@@ -101,12 +102,6 @@ const ChangeGraphBoundDialog = ({ isOpen, onClose }) => {
         // Only on opening: later graphBounds changes are this dialog's own preview
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen]);
-
-    // Announce status changes to screen readers
-    const announceStatus = (message) => {
-        setStatusMessage(message);
-        setTimeout(() => setStatusMessage(''), 3000);
-    };
 
     const validateBoundValue = (text) => {
         if (String(text).trim() === '' || String(text).trim() === '-') {
@@ -238,6 +233,16 @@ const ChangeGraphBoundDialog = ({ isOpen, onClose }) => {
         }
     };
 
+    // Arrow Up/Down change the value by 1
+    const handleKeyDown = (field, event) => {
+        if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+        event.preventDefault();
+        const value = parseBound(draft[field]);
+        // Nothing to count from in an empty or invalid field
+        if (!Number.isFinite(value)) return;
+        handleChange(field, formatLimit(value + (event.key === 'ArrowUp' ? 1 : -1)));
+    };
+
     const handleBlur = (field, event) => {
         setTouched((prev) => ({ ...prev, [field]: true }));
 
@@ -251,16 +256,6 @@ const ChangeGraphBoundDialog = ({ isOpen, onClose }) => {
         const messages = staysOnAxis ? (validation.fields[field] || []) : errorsFor(field);
         if (messages.length > 0) {
             announceStatus(`Error in ${LABELS[field]}: ${messages.join('. ')}`);
-        }
-    };
-
-    // Headless UI reports Escape and an outside click through the same onClose.
-    // Escape is caught here first: preventDefault() makes Headless UI skip it,
-    // so onClose only ever means "clicked outside".
-    const handleDialogKeyDown = (event) => {
-        if (event.key === 'Escape') {
-            event.preventDefault();
-            handleCancel();
         }
     };
 
@@ -282,6 +277,7 @@ const ChangeGraphBoundDialog = ({ isOpen, onClose }) => {
                         autoComplete="off"
                         value={draft[field]}
                         onChange={(e) => handleChange(field, e.target.value)}
+                        onKeyDown={(e) => handleKeyDown(field, e)}
                         onFocus={() => handleFocus(field)}
                         onBlur={(e) => handleBlur(field, e)}
                         aria-invalid={hasError ? 'true' : 'false'}
@@ -301,24 +297,19 @@ const ChangeGraphBoundDialog = ({ isOpen, onClose }) => {
         );
     };
 
+    useEscapeToCancel(isOpen, handleCancel);
+
     return (
-        <Dialog
-            open={isOpen}
-            onClose={handleSave}
-            onKeyDown={handleDialogKeyDown}
-            aria-modal="true"
-            role="dialog"
-            aria-labelledby="dialog-title"
-            aria-describedby="dialog-description"
-        >
+        // Click outside saves (onClose), Escape cancels (useEscapeToCancel)
+        <Dialog open={isOpen} onClose={handleSave}>
             <div className="fixed inset-0 bg-overlay" aria-hidden="true" />
-            <div className="fixed inset-0 flex items-center justify-center p-4 sm:p-6">
-                <DialogPanel className="w-full max-w-lg bg-background rounded-lg p-6 shadow-lg">
-                    <DialogTitle id="dialog-title" className="text-lg font-bold text-titles">
+            <div className="dialog-container">
+                <DialogPanel className="dialog-panel w-full max-w-lg bg-background rounded-lg p-6 shadow-lg">
+                    <DialogTitle className="text-lg font-bold text-titles">
                         Set View
                     </DialogTitle>
-                    <Description id="dialog-description" className="text-descriptions">
-                        Here you can edit the displayed graph bounds. Each range must be between {minDiff} and {maxDiff} wide. Press Enter to save, Escape to cancel.
+                    <Description className="text-descriptions">
+                        Here you can edit the displayed graph bounds. Each range must be between {minDiff} and {maxDiff} wide. Arrow Up and Down change a value by 1. Press Enter to save, Escape to cancel.
                     </Description>
 
                     {/* Live region for status announcements */}
@@ -362,7 +353,7 @@ const ChangeGraphBoundDialog = ({ isOpen, onClose }) => {
 
                         <br />
 
-                        <div className="flex justify-end items-center mt-4 gap-2" role="group" aria-label="Dialog controls">
+                        <div className="flex justify-end items-center mt-4 gap-2">
                             <button
                                 type="button"
                                 onClick={handleCancel}

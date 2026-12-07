@@ -26,6 +26,9 @@ import {
   getPreset,
 } from "../../../utils/prefs";
 import { SegmentedOptions } from "./SettingControls";
+import { useGraphContext } from "../../../context/GraphContext";
+import { useInfoToast } from "../../../context/InfoToastContext";
+import { useEscapeToCancel, useStatusMessage } from "./dialogUtils";
 
 /**
  * Every adjustable axis below the color palette, grouped into sections.
@@ -151,30 +154,29 @@ function optionsOf(axis) {
   }));
 }
 
+/** Theme plus every preference, to tell whether Save changed anything. */
+const appearanceState = () => JSON.stringify([getTheme(), getThemeMode(), getPreferenceSnapshot()]);
+
+/**
+ * Close behaviour, the same as in the other settings dialogs:
+ *   Save button, click outside  -> keep the changes
+ *   Cancel button, Escape       -> restore the appearance from opening
+ */
 const CustomizationDialog = ({ isOpen, onClose }) => {
+  const { focusChart } = useGraphContext();
+  const { showInfoToast } = useInfoToast();
   const snapshotRef = useRef(null);
-  const [statusMessage, setStatusMessage] = useState("");
+  const openStateRef = useRef(null);
+  const [statusMessage, announceStatus] = useStatusMessage();
   // Preferences live outside React; bumped after every change to re-read them
   const [, setRevision] = useState(0);
   const refresh = () => setRevision((revision) => revision + 1);
 
-  const announceStatus = (message) => {
-    setStatusMessage(message);
-    setTimeout(() => setStatusMessage(""), 3000);
-  };
-
   useEffect(() => {
     if (!isOpen) return;
     snapshotRef.current = getPreferenceSnapshot();
+    openStateRef.current = appearanceState();
     refresh();
-    // The screen reader announces the dialog itself through the focus.
-    // A family is named with its light/dark choice, e.g. "High Contrast, Dark".
-    const info = themeFamilyOf(getTheme());
-    announceStatus(
-      info
-        ? `Current color palette: ${info.family.label}, ${MODE_LABELS[info.mode]}.`
-        : `Current color palette: ${themeById(getTheme())?.shortLabel}.`
-    );
   }, [isOpen]);
 
   const palette = getTheme();
@@ -207,145 +209,150 @@ const CustomizationDialog = ({ isOpen, onClose }) => {
     announceStatus(`${axis.label}: ${label}`);
   };
 
-  const handleSave = () => {
-    snapshotRef.current = null;
+  const closeDialog = () => {
     onClose();
+    setTimeout(() => focusChart(), 100);
   };
 
+  // Save button and click outside
+  const handleSave = () => {
+    snapshotRef.current = null;
+    if (appearanceState() !== openStateRef.current) showInfoToast("Appearance saved", 1500);
+    closeDialog();
+  };
+
+  // Cancel button and Escape
   const handleCancel = () => {
     if (snapshotRef.current) {
       restorePreferenceSnapshot(snapshotRef.current);
       snapshotRef.current = null;
     }
-    onClose();
+    showInfoToast("Changes discarded", 1500);
+    closeDialog();
   };
 
+  useEscapeToCancel(isOpen, handleCancel);
+
   return (
-    <Dialog
-      open={isOpen}
-      onClose={handleCancel}
-      className="relative"
-      aria-modal="true"
-      role="dialog"
-      aria-labelledby="customization-title"
-      aria-describedby="customization-description"
-    >
+    // Click outside saves (onClose), Escape cancels (useEscapeToCancel)
+    <Dialog open={isOpen} onClose={handleSave} className="relative">
       <div className="fixed inset-0 bg-overlay" aria-hidden="true" />
-      <div className="fixed inset-0 flex items-center justify-center p-4 sm:p-6">
-        <DialogPanel className="w-full max-w-lg max-h-[90vh] bg-background rounded-lg shadow-lg flex flex-col">
-          <div className="p-6 pb-4">
-            {/* Initial focus sits on the title, not on a control: arrow keys on a
-                radio would switch the palette right away (WAI-ARIA dialog pattern). */}
-            <DialogTitle
-              id="customization-title"
-              className="text-lg font-bold text-titles outline-none"
-              tabIndex={-1}
-              data-autofocus
-            >
-              Customize Appearance
-            </DialogTitle>
-            <Description id="customization-description" className="text-descriptions">
-              Changes apply immediately. Cancel restores the previous appearance.
-            </Description>
-          </div>
+      <div className="dialog-container">
+        <DialogPanel className="dialog-panel w-full max-w-lg bg-background rounded-lg shadow-lg">
+          <div className="dialog-body">
+            <div className="p-6 pb-4">
+              {/* Initial focus sits on the title, not on a control: arrow keys on a
+                  radio would switch the palette right away (WAI-ARIA dialog pattern). */}
+              <DialogTitle
+                className="text-lg font-bold text-titles outline-none"
+                tabIndex={-1}
+                data-autofocus
+              >
+                Customize Appearance
+              </DialogTitle>
+              <Description className="text-descriptions">
+                Changes apply immediately. Cancel or Escape restores the previous appearance.
+              </Description>
+            </div>
 
-          {/* Live region for status announcements */}
-          <div aria-live="polite" aria-atomic="true" className="sr-only" role="status">
-            {statusMessage}
-          </div>
+            {/* Live region for status announcements */}
+            <div aria-live="polite" aria-atomic="true" className="sr-only" role="status">
+              {statusMessage}
+            </div>
 
-          <div className="flex-1 overflow-y-auto px-6 pb-2 space-y-6">
-            <section aria-labelledby="customize-colors-title" className="space-y-4">
-              <h3 id="customize-colors-title" className="customize-section-title">Colors</h3>
-              {/* First, as it applies to every palette below. Disabled rather
-                  than hidden for a standalone theme (no variants), so the
-                  cards below do not jump when one is picked */}
-              <SegmentedOptions
-                name="appearance-mode"
-                legend="Light or dark"
-                hint={
-                  current
-                    ? "System follows your operating system."
-                    : `Not available for ${themeById(palette)?.shortLabel}.`
-                }
-                options={THEME_MODES.map((value) => ({ value, label: MODE_LABELS[value] }))}
-                value={mode}
-                onChange={handleMode}
-                disabled={!current}
-              />
+            <div className="px-6 pb-2 space-y-6">
+              <section aria-labelledby="customize-colors-title" className="space-y-4">
+                <h3 id="customize-colors-title" className="customize-section-title">Colors</h3>
+                {/* First, as it applies to every palette below. Disabled rather
+                    than hidden for a standalone theme (no variants), so the
+                    cards below do not jump when one is picked */}
+                <SegmentedOptions
+                  name="appearance-mode"
+                  legend="Light or dark"
+                  hint={
+                    current
+                      ? "System follows your operating system."
+                      : `Not available for ${themeById(palette)?.shortLabel}.`
+                  }
+                  options={THEME_MODES.map((value) => ({ value, label: MODE_LABELS[value] }))}
+                  value={mode}
+                  onChange={handleMode}
+                  disabled={!current}
+                />
 
-              {/* One radio group across both blocks: families and the
-                  standalone themes exclude each other */}
-              <fieldset aria-describedby="palette-hint">
-                <legend className="customize-legend">Color palette</legend>
-                <p className="customize-hint" id="palette-hint">
-                  For the interface and the graph. Settings on "Theme default" follow it.
-                </p>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2">
-                  {THEME_FAMILIES.map((family) => (
-                    <PaletteCard
-                      key={family.id}
-                      name="appearance-palette"
-                      value={family.id}
-                      label={family.label}
-                      icon={family.icon}
-                      previewIds={
-                        mode === "system"
-                          ? [family.variants.light, family.variants.dark]
-                          : [family.variants[mode]]
-                      }
-                      checked={current?.family.id === family.id}
-                      onChange={() => handleFamily(family)}
-                    />
-                  ))}
-                </div>
-
-                {STANDALONE_THEMES.length > 0 && (
-                  <>
-                    <p className="customize-legend mt-4" id="palette-other-label">Special palettes</p>
-                    <p className="customize-hint">For specific visual needs, without light or dark variant.</p>
-                    <div className="grid grid-cols-3 gap-2 mt-2" role="group" aria-labelledby="palette-other-label">
-                      {STANDALONE_THEMES.map((theme) => (
-                        <PaletteCard
-                          key={theme.id}
-                          name="appearance-palette"
-                          value={theme.id}
-                          label={theme.shortLabel}
-                          icon={theme.icon}
-                          previewIds={[theme.id]}
-                          checked={palette === theme.id}
-                          onChange={() => handleStandalone(theme)}
-                        />
-                      ))}
-                    </div>
-                  </>
-                )}
-              </fieldset>
-
-            </section>
-
-            {SECTIONS.map((section) => {
-              const sectionId = `customize-${section.title.toLowerCase().replace(/[^a-z]+/g, "-")}`;
-              return (
-                <section key={section.title} aria-labelledby={sectionId} className="space-y-4">
-                  <h3 id={sectionId} className="customize-section-title">{section.title}</h3>
-                  {section.axes.map((axis) => {
-                    const Control = axis.control === "select" ? SelectSetting : OptionGroup;
-                    return (
-                      <Control
-                        key={axis.pref.key}
-                        axis={axis}
-                        value={axis.pref.get()}
-                        onChange={(value, label) => handleAxis(axis, value, label)}
+                {/* One radio group across both blocks: families and the
+                    standalone themes exclude each other */}
+                <fieldset aria-describedby="palette-hint">
+                  <legend className="customize-legend">Color palette</legend>
+                  <p className="customize-hint" id="palette-hint">
+                    For the interface and the graph. Settings on "Theme default" follow it.
+                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2">
+                    {THEME_FAMILIES.map((family) => (
+                      <PaletteCard
+                        key={family.id}
+                        name="appearance-palette"
+                        value={family.id}
+                        label={family.label}
+                        icon={family.icon}
+                        previewIds={
+                          mode === "system"
+                            ? [family.variants.light, family.variants.dark]
+                            : [family.variants[mode]]
+                        }
+                        checked={current?.family.id === family.id}
+                        onChange={() => handleFamily(family)}
                       />
-                    );
-                  })}
-                </section>
-              );
-            })}
+                    ))}
+                  </div>
+
+                  {STANDALONE_THEMES.length > 0 && (
+                    <>
+                      <p className="customize-legend mt-4" id="palette-other-label">Special palettes</p>
+                      <p className="customize-hint">For specific visual needs, without light or dark variant.</p>
+                      <div className="grid grid-cols-3 gap-2 mt-2" role="group" aria-labelledby="palette-other-label">
+                        {STANDALONE_THEMES.map((theme) => (
+                          <PaletteCard
+                            key={theme.id}
+                            name="appearance-palette"
+                            value={theme.id}
+                            label={theme.shortLabel}
+                            icon={theme.icon}
+                            previewIds={[theme.id]}
+                            checked={palette === theme.id}
+                            onChange={() => handleStandalone(theme)}
+                          />
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </fieldset>
+
+              </section>
+
+              {SECTIONS.map((section) => {
+                const sectionId = `customize-${section.title.toLowerCase().replace(/[^a-z]+/g, "-")}`;
+                return (
+                  <section key={section.title} aria-labelledby={sectionId} className="space-y-4">
+                    <h3 id={sectionId} className="customize-section-title">{section.title}</h3>
+                    {section.axes.map((axis) => {
+                      const Control = axis.control === "select" ? SelectSetting : OptionGroup;
+                      return (
+                        <Control
+                          key={axis.pref.key}
+                          axis={axis}
+                          value={axis.pref.get()}
+                          onChange={(value, label) => handleAxis(axis, value, label)}
+                        />
+                      );
+                    })}
+                  </section>
+                );
+              })}
+            </div>
           </div>
 
-          <div className="px-6 py-4" role="group" aria-label="Dialog actions">
+          <div className="px-6 py-4">
             <div className="flex justify-end items-center gap-2">
               <button type="button" onClick={handleCancel} className="btn-secondary sm:w-auto">
                 Cancel

@@ -301,6 +301,51 @@
   z-index: 50;
 }
 
+/* Layout shared by all dialogs: container > panel > (body, footer), where the
+   body holds the header (title, description) and the content.
+   The panel centres with margin: auto instead of align-items: center, so a
+   panel taller than the screen starts at the top instead of being cut off
+   above it. By default the whole panel scrolls, which is what very short
+   screens need (400 % zoom in landscape is about 180 px high). Nothing is
+   sticky, so a focused control can never sit under a fixed header or footer
+   (WCAG 2.4.11). */
+.dialog-container {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  padding: 1rem;
+}
+
+@media (min-width: 40rem) {
+  .dialog-container {
+    padding: 1.5rem;
+  }
+}
+
+.dialog-panel {
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+/* With enough height, the footer stays put and only the body scrolls. The
+   header scrolls with the content: with large text and a long description,
+   a fixed header would leave only a thin strip for the content.
+   .dialog-body must be a direct child of .dialog-panel. */
+@media (min-height: 30rem) {
+  .dialog-panel:has(> .dialog-body) {
+    overflow-y: hidden;
+  }
+
+  .dialog-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+}
+
 
 /* ---------------------------------------------------------------------------
    App logo

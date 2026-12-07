@@ -1,10 +1,12 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 import { Description, Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
 import { ChevronRight } from "lucide-react";
 import { useMixer } from "../../../context/MixerContext";
 import { useGraphContext } from "../../../context/GraphContext";
 import { MIXER_CATALOG, catalogEntry, channelLabel, channelRange } from "../../../audio/mixerCatalog";
 import { SegmentedOptions, VolumeControl } from "./SettingControls";
+import { useInfoToast } from "../../../context/InfoToastContext";
+import { useEscapeToCancel, useStatusMessage } from "./dialogUtils";
 
 /**
  * Audio mixer: volume and mute per sound group and per single sound, plus
@@ -77,31 +79,26 @@ const MixerDialog = ({ isOpen, onClose }) => {
     restoreSettingsSnapshot,
     resetToDefaults,
     previewChannel,
+    stopPreview,
     preparePreviews,
     previewingChannelId,
   } = useMixer();
 
-  const { functionDefinitions } = useGraphContext();
+  const { functionDefinitions, focusChart } = useGraphContext();
+  const { showInfoToast } = useInfoToast();
   // The function the user is exploring; the instruments group previews it
   const activeFunctionId = functionDefinitions?.find((func) => func.isActive)?.id ?? null;
 
   const snapshotRef = useRef(null);
-  const statusTimerRef = useRef(null);
-  const [statusMessage, setStatusMessage] = useState("");
-
-  const announceStatus = (message) => {
-    setStatusMessage(message);
-    clearTimeout(statusTimerRef.current);
-    statusTimerRef.current = setTimeout(() => setStatusMessage(""), 3000);
-  };
+  const openStateRef = useRef(null);
+  const [statusMessage, announceStatus] = useStatusMessage();
 
   useEffect(() => {
     if (!isOpen) return;
     snapshotRef.current = getSettingsSnapshot();
+    openStateRef.current = JSON.stringify(snapshotRef.current);
     preparePreviews();
   }, [isOpen, getSettingsSnapshot, preparePreviews]);
-
-  useEffect(() => () => clearTimeout(statusTimerRef.current), []);
 
   // Function channels by mixer id: position, name and hint as the rest of the
   // app shows them (stored name, else "Function <position>")
@@ -132,17 +129,29 @@ const MixerDialog = ({ isOpen, onClose }) => {
     return grouped;
   }, [MIXER_GROUPS, channels, functionInfo]);
 
-  const handleSave = () => {
-    snapshotRef.current = null;
+  const closeDialog = () => {
+    stopPreview();
     onClose();
+    setTimeout(() => focusChart(), 100);
   };
 
+  // Save button and click outside
+  const handleSave = () => {
+    snapshotRef.current = null;
+    if (JSON.stringify(getSettingsSnapshot()) !== openStateRef.current) {
+      showInfoToast("Mixer settings saved", 1500);
+    }
+    closeDialog();
+  };
+
+  // Cancel button and Escape
   const handleCancel = () => {
     if (snapshotRef.current) {
       restoreSettingsSnapshot(snapshotRef.current);
       snapshotRef.current = null;
     }
-    onClose();
+    showInfoToast("Changes discarded", 1500);
+    closeDialog();
   };
 
   const handleReset = () => {
@@ -165,189 +174,185 @@ const MixerDialog = ({ isOpen, onClose }) => {
     label: `${CLARINET_OCTAVE_LABELS[octave]} (${CLARINET_RANGES[octave]})`,
   }));
 
+  useEscapeToCancel(isOpen, handleCancel);
+
   return (
-    <Dialog
-      open={isOpen}
-      onClose={handleCancel}
-      className="relative"
-      aria-modal="true"
-      role="dialog"
-      aria-labelledby="mixer-title"
-      aria-describedby="mixer-description"
-    >
+    // Click outside saves (onClose), Escape cancels (useEscapeToCancel)
+    <Dialog open={isOpen} onClose={handleSave} className="relative">
       <div className="fixed inset-0 bg-overlay" aria-hidden="true" />
-      <div className="fixed inset-0 flex items-center justify-center p-4 sm:p-6">
-        <DialogPanel className="w-full max-w-lg max-h-[90vh] bg-background rounded-lg shadow-lg flex flex-col">
-          <div className="p-6 pb-4">
-            {/* Initial focus on the title, not on a slider: arrow keys would
-                change a volume right away (WAI-ARIA dialog pattern). */}
-            <DialogTitle
-              id="mixer-title"
-              className="text-lg font-bold text-titles outline-none"
-              tabIndex={-1}
-              data-autofocus
-            >
-              Audio Mixer
-            </DialogTitle>
-            <Description id="mixer-description" className="text-descriptions">
-              Set the volume of each kind of sound. Changes apply immediately; use the preview buttons to hear a sound. Cancel restores the previous settings.
-            </Description>
-          </div>
+      <div className="dialog-container">
+        <DialogPanel className="dialog-panel w-full max-w-lg bg-background rounded-lg shadow-lg">
+          <div className="dialog-body">
+            <div className="p-6 pb-4">
+              {/* Initial focus on the title, not on a slider: arrow keys would
+                  change a volume right away (WAI-ARIA dialog pattern). */}
+              <DialogTitle
+                className="text-lg font-bold text-titles outline-none"
+                tabIndex={-1}
+                data-autofocus
+              >
+                Audio Mixer
+              </DialogTitle>
+              <Description className="text-descriptions">
+                Set the volume of each kind of sound. Changes apply immediately; use the preview buttons to hear a sound. Cancel or Escape restores the previous settings.
+              </Description>
+            </div>
 
-          <div aria-live="polite" aria-atomic="true" className="sr-only" role="status">
-            {statusMessage}
-          </div>
+            <div aria-live="polite" aria-atomic="true" className="sr-only" role="status">
+              {statusMessage}
+            </div>
 
-          <div className="flex-1 overflow-y-auto px-6 pb-2 space-y-6">
-            <section aria-labelledby="mixer-volume-title" className="space-y-3">
-              <h3 id="mixer-volume-title" className="customize-section-title">Volume</h3>
-              {/* No mute button here: switching all sound on and off is P */}
-              <div className="mixer-group mixer-group-master">
-                <VolumeControl
-                  id="mixer-master"
-                  label="Overall volume"
-                  hint="Volume of all sounds together. P switches the sound on and off."
-                  volume={master.volume}
-                  onVolume={setMasterVolume}
-                  prominent
-                />
-              </div>
-              {[MIXER_GROUPS.instruments, MIXER_GROUPS.earcons, MIXER_GROUPS.noise].map((groupId) => {
-                const group = groups[groupId];
-                const groupLabel = MIXER_GROUP_LABELS[groupId];
-                const groupChannels = channelsByGroup[groupId] ?? [];
-                const isInstruments = groupId === MIXER_GROUPS.instruments;
-                // Group preview: the active function, or the only noise.
-                // Earcons are too different from one another for one sample.
-                const groupPreviewCandidate = isInstruments
-                  ? activeFunctionId && MIXER_CHANNELS.instrument(activeFunctionId)
-                  : groupId === MIXER_GROUPS.noise
-                    ? groupChannels[0]?.id
-                    : null;
-                const groupPreviewId = channels[groupPreviewCandidate]?.previewable
-                  ? groupPreviewCandidate
-                  : null;
-
-                return (
-                  <div key={groupId} className="mixer-group">
-                    <VolumeControl
-                      id={domId(`group-${groupId}`)}
-                      label={groupLabel}
-                      hint={GROUP_HINTS[groupId]}
-                      volume={group.volume}
-                      muted={group.muted}
-                      onVolume={(volume) => setGroupVolume(groupId, volume)}
-                      onMuted={muteHandler(groupLabel, (muted) => setGroupMuted(groupId, muted))}
-                      onPreview={groupPreviewId ? () => previewChannel(groupPreviewId) : undefined}
-                      isPreviewing={groupPreviewId !== null && previewingChannelId === groupPreviewId}
-                      prominent
-                    />
-
-                    <details className="mixer-disclosure">
-                      <summary>
-                        <ChevronRight className="mixer-disclosure-icon w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span>
-                          {isInstruments ? "Single functions" : "Single sounds"} ({groupChannels.length})
-                        </span>
-                      </summary>
-                      <div className="mixer-disclosure-body">
-                        {isInstruments && (
-                          <p className="customize-hint">
-                            Levels per function apply to this session only.
-                          </p>
-                        )}
-                        {groupChannels.length === 0 ? (
-                          <p className="customize-hint">
-                            {isInstruments ? "No functions yet." : "No sounds yet."}
-                          </p>
-                        ) : (
-                          <ul className="space-y-4">
-                            {groupChannels.map((channel) => {
-                              const fn = functionInfo.get(channel.id);
-                              const label = fn?.label ?? channelLabel(channel);
-                              const hint = fn?.hint ?? catalogEntry(channel.id)?.description;
-                              return (
-                                <li key={channel.id}>
-                                  <VolumeControl
-                                    id={domId(channel.id)}
-                                    label={label}
-                                    hint={hint}
-                                    volume={channel.volume}
-                                    range={channelRange(channel.id)}
-                                    muted={channel.muted}
-                                    onVolume={(volume) => setChannelVolume(channel.id, volume)}
-                                    onMuted={muteHandler(label, (muted) => setChannelMuted(channel.id, muted))}
-                                    onPreview={channel.previewable ? () => previewChannel(channel.id) : undefined}
-                                    isPreviewing={previewingChannelId === channel.id}
-                                  />
-                                </li>
-                              );
-                            })}
-                          </ul>
-                        )}
-                      </div>
-                    </details>
-                  </div>
-                );
-              })}
-            </section>
-
-            <section aria-labelledby="mixer-playback-title" className="space-y-4">
-              <h3 id="mixer-playback-title" className="customize-section-title">Playback</h3>
-
-              <SegmentedOptions
-                name="mixer-modality"
-                legend="Audio mode"
-                hint="Auto starts the sound with the first cursor move and mutes after a pause. Manual plays until you press P."
-                options={modalityOptions}
-                value={audioModality}
-                onChange={(value, label) => {
-                  setAudioModality(value);
-                  announceStatus(`Audio mode: ${label}`);
-                }}
-              />
-
-              {audioModality === AUDIO_MODALITIES.AUTO && (
-                <div>
-                  <label htmlFor="mixer-idle-timeout" className="customize-legend">
-                    Auto mute after
-                  </label>
-                  <p className="customize-hint" id="mixer-idle-timeout-hint">
-                    Seconds without activity before the sound fades out.
-                  </p>
-                  <div className="mt-1 flex items-center gap-3">
-                    <input
-                      id="mixer-idle-timeout"
-                      type="range"
-                      min={AUDIO_IDLE_TIMEOUT_MIN_S}
-                      max={AUDIO_IDLE_TIMEOUT_MAX_S}
-                      step={AUDIO_IDLE_TIMEOUT_STEP_S}
-                      value={audioIdleTimeoutSec}
-                      onChange={(event) => setAudioIdleTimeoutSec(Number(event.target.value))}
-                      aria-describedby="mixer-idle-timeout-hint"
-                      aria-valuetext={`${audioIdleTimeoutSec} seconds`}
-                      className="volume-slider"
-                    />
-                    <span className="volume-value" aria-hidden="true">{audioIdleTimeoutSec} s</span>
-                  </div>
+            <div className="px-6 pb-2 space-y-6">
+              <section aria-labelledby="mixer-volume-title" className="space-y-3">
+                <h3 id="mixer-volume-title" className="customize-section-title">Volume</h3>
+                {/* No mute button here: switching all sound on and off is P */}
+                <div className="mixer-group mixer-group-master">
+                  <VolumeControl
+                    id="mixer-master"
+                    label="Overall volume"
+                    hint="Volume of all sounds together. P switches the sound on and off."
+                    volume={master.volume}
+                    onVolume={setMasterVolume}
+                    prominent
+                  />
                 </div>
-              )}
+                {[MIXER_GROUPS.instruments, MIXER_GROUPS.earcons, MIXER_GROUPS.noise].map((groupId) => {
+                  const group = groups[groupId];
+                  const groupLabel = MIXER_GROUP_LABELS[groupId];
+                  const groupChannels = channelsByGroup[groupId] ?? [];
+                  const isInstruments = groupId === MIXER_GROUPS.instruments;
+                  // Group preview: the active function, or the only noise.
+                  // Earcons are too different from one another for one sample.
+                  const groupPreviewCandidate = isInstruments
+                    ? activeFunctionId && MIXER_CHANNELS.instrument(activeFunctionId)
+                    : groupId === MIXER_GROUPS.noise
+                      ? groupChannels[0]?.id
+                      : null;
+                  const groupPreviewId = channels[groupPreviewCandidate]?.previewable
+                    ? groupPreviewCandidate
+                    : null;
 
-              <SegmentedOptions
-                name="mixer-clarinet-octave"
-                legend="Clarinet pitch"
-                hint="Lowers the pitch range of continuous function tones. Can help if high tones are hard to hear."
-                options={octaveOptions}
-                value={clarinetOctave}
-                onChange={(value, label) => {
-                  setClarinetOctave(value);
-                  announceStatus(`Clarinet pitch: ${label}`);
-                }}
-              />
-            </section>
+                  return (
+                    <div key={groupId} className="mixer-group">
+                      <VolumeControl
+                        id={domId(`group-${groupId}`)}
+                        label={groupLabel}
+                        hint={GROUP_HINTS[groupId]}
+                        volume={group.volume}
+                        muted={group.muted}
+                        onVolume={(volume) => setGroupVolume(groupId, volume)}
+                        onMuted={muteHandler(groupLabel, (muted) => setGroupMuted(groupId, muted))}
+                        onPreview={groupPreviewId ? () => previewChannel(groupPreviewId) : undefined}
+                        isPreviewing={groupPreviewId !== null && previewingChannelId === groupPreviewId}
+                        prominent
+                      />
+
+                      <details className="mixer-disclosure">
+                        <summary>
+                          <ChevronRight className="mixer-disclosure-icon w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span>
+                            {isInstruments ? "Single functions" : "Single sounds"} ({groupChannels.length})
+                          </span>
+                        </summary>
+                        <div className="mixer-disclosure-body">
+                          {isInstruments && (
+                            <p className="customize-hint">
+                              Levels per function apply to this session only.
+                            </p>
+                          )}
+                          {groupChannels.length === 0 ? (
+                            <p className="customize-hint">
+                              {isInstruments ? "No functions yet." : "No sounds yet."}
+                            </p>
+                          ) : (
+                            <ul className="space-y-4">
+                              {groupChannels.map((channel) => {
+                                const fn = functionInfo.get(channel.id);
+                                const label = fn?.label ?? channelLabel(channel);
+                                const hint = fn?.hint ?? catalogEntry(channel.id)?.description;
+                                return (
+                                  <li key={channel.id}>
+                                    <VolumeControl
+                                      id={domId(channel.id)}
+                                      label={label}
+                                      hint={hint}
+                                      volume={channel.volume}
+                                      range={channelRange(channel.id)}
+                                      muted={channel.muted}
+                                      onVolume={(volume) => setChannelVolume(channel.id, volume)}
+                                      onMuted={muteHandler(label, (muted) => setChannelMuted(channel.id, muted))}
+                                      onPreview={channel.previewable ? () => previewChannel(channel.id) : undefined}
+                                      isPreviewing={previewingChannelId === channel.id}
+                                    />
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          )}
+                        </div>
+                      </details>
+                    </div>
+                  );
+                })}
+              </section>
+
+              <section aria-labelledby="mixer-playback-title" className="space-y-4">
+                <h3 id="mixer-playback-title" className="customize-section-title">Playback</h3>
+
+                <SegmentedOptions
+                  name="mixer-modality"
+                  legend="Audio mode"
+                  hint="Auto starts the sound with the first cursor move and mutes after a pause. Manual plays until you press P."
+                  options={modalityOptions}
+                  value={audioModality}
+                  onChange={(value, label) => {
+                    setAudioModality(value);
+                    announceStatus(`Audio mode: ${label}`);
+                  }}
+                />
+
+                {audioModality === AUDIO_MODALITIES.AUTO && (
+                  <div>
+                    <label htmlFor="mixer-idle-timeout" className="customize-legend">
+                      Auto mute after
+                    </label>
+                    <p className="customize-hint" id="mixer-idle-timeout-hint">
+                      Seconds without activity before the sound fades out.
+                    </p>
+                    <div className="mt-1 flex items-center gap-3">
+                      <input
+                        id="mixer-idle-timeout"
+                        type="range"
+                        min={AUDIO_IDLE_TIMEOUT_MIN_S}
+                        max={AUDIO_IDLE_TIMEOUT_MAX_S}
+                        step={AUDIO_IDLE_TIMEOUT_STEP_S}
+                        value={audioIdleTimeoutSec}
+                        onChange={(event) => setAudioIdleTimeoutSec(Number(event.target.value))}
+                        aria-describedby="mixer-idle-timeout-hint"
+                        aria-valuetext={`${audioIdleTimeoutSec} seconds`}
+                        className="volume-slider"
+                      />
+                      <span className="volume-value" aria-hidden="true">{audioIdleTimeoutSec} s</span>
+                    </div>
+                  </div>
+                )}
+
+                <SegmentedOptions
+                  name="mixer-clarinet-octave"
+                  legend="Clarinet pitch"
+                  hint="Lowers the pitch range of continuous function tones. Can help if high tones are hard to hear."
+                  options={octaveOptions}
+                  value={clarinetOctave}
+                  onChange={(value, label) => {
+                    setClarinetOctave(value);
+                    announceStatus(`Clarinet pitch: ${label}`);
+                  }}
+                />
+              </section>
+            </div>
           </div>
 
-          <div className="px-6 py-4" role="group" aria-label="Dialog actions">
+          <div className="px-6 py-4">
             <div className="flex flex-wrap justify-between items-center gap-2">
               <button type="button" onClick={handleReset} className="btn-secondary sm:w-auto">
                 Reset to defaults
