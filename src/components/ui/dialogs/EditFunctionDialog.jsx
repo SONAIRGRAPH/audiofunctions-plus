@@ -150,15 +150,16 @@ const EditFunctionDialog = ({ isOpen, onClose }) => {
 
     announceStatus(`${functionType} ${index + 1} deleted. Remaining functions: ${updatedDefinitions.length}`);
 
-    // Focus the function now in this place, else the one before, else "Add regular function"
+    // Focus the label of the function now in this place, else the one before,
+    // else "Add regular function". Not a text field: the screen reader stays in browse mode
     if (updatedDefinitions.length === 0) {
       setFocusAfterAction("add-regular-function");
     } else {
       const target = Math.min(index, updatedDefinitions.length - 1);
       setFocusAfterAction(
         getFunctionTypeN(updatedDefinitions, target) === 'piecewise_function'
-          ? `piecewise-function-${target}-part-0-function`
-          : `function-${target}`
+          ? `piecewise-function-${target}-label`
+          : `function-${target}-label`
       );
     }
   };
@@ -284,11 +285,6 @@ const EditFunctionDialog = ({ isOpen, onClose }) => {
               </Description>
             </div>
 
-            {/* Live region for status announcements */}
-            <div aria-live="polite" aria-atomic="true" className="sr-only" role="status">
-              {statusMessage}
-            </div>
-
             <div className="px-6">
               {(functionDefinitions || []).length === 0 && (
                 <div className="text-center py-8 text-descriptions">
@@ -307,6 +303,7 @@ const EditFunctionDialog = ({ isOpen, onClose }) => {
                     onChange={(newValue) => updateFunctionDef(index, newValue)}
                     onDelete={() => removeContainer(index)}
                     onFieldError={announceStatus}
+                    onAnnounce={announceStatus}
                     isReadOnly={isReadOnly}
                   />
                 );
@@ -341,6 +338,12 @@ const EditFunctionDialog = ({ isOpen, onClose }) => {
                 </>
               )}
             </div>
+          </div>
+
+          {/* Live region for status announcements. Last in the panel: text
+              changing above the fields shifts NVDA's browse mode cursor */}
+          <div aria-live="polite" aria-atomic="true" className="sr-only" role="status">
+            {statusMessage}
           </div>
         </DialogPanel>
       </div>
@@ -410,7 +413,8 @@ const FunctionContainer = ({ index, value, onChange, onDelete, onFieldError, isR
       <label
         id={`${inputId}-label`}
         htmlFor={inputId}
-        className="block text-sm font-medium text-descriptions"
+        tabIndex={-1}
+        className="block text-sm font-medium text-descriptions outline-none"
       >
         Function {index + 1}
       </label>
@@ -457,7 +461,7 @@ const toParts = (definition) =>
     ? definition.map(([func, condition]) => ({ function: func || '', condition: condition || '' }))
     : [{ function: '', condition: '' }];
 
-const PiecewiseFunctionContainer = ({ index, value, onChange, onDelete, onFieldError, isReadOnly }) => {
+const PiecewiseFunctionContainer = ({ index, value, onChange, onDelete, onFieldError, onAnnounce, isReadOnly }) => {
   const { functionDefinitions, inputErrors } = useGraphContext();
   const handleFocus = useActivateOnFocus(index, isReadOnly);
   const needsUpdateRef = useRef(false);
@@ -499,6 +503,9 @@ const PiecewiseFunctionContainer = ({ index, value, onChange, onDelete, onFieldE
       needsUpdateRef.current = true;
       return [...prevParts, { function: '', condition: '' }];
     });
+    // Into the new expression field, ready to type
+    focusPartRef.current = `piecewise-function-${index}-part-${parts.length}-function`;
+    onAnnounce(`Part ${parts.length + 1} added to Function ${index + 1}`);
   };
 
   const removePart = (partIndex) => {
@@ -507,15 +514,17 @@ const PiecewiseFunctionContainer = ({ index, value, onChange, onDelete, onFieldE
       needsUpdateRef.current = true;
       return prevParts.filter((_, i) => i !== partIndex);
     });
-    // Focus the expression of the part now in this place (or the last one)
-    focusPartRef.current = Math.min(partIndex, parts.length - 2);
+    // The part now in this place (or the last one) as a whole, not a text field:
+    // the screen reader stays in browse mode
+    focusPartRef.current = `piecewise-function-${index}-part-${Math.min(partIndex, parts.length - 2)}`;
   };
 
+  // Element id to focus once the parts have rendered
   useEffect(() => {
     if (focusPartRef.current === null) return;
-    document.getElementById(`piecewise-function-${index}-part-${focusPartRef.current}-function`)?.focus();
+    document.getElementById(focusPartRef.current)?.focus();
     focusPartRef.current = null;
-  }, [parts, index]);
+  }, [parts]);
 
   const renderPart = (part, partIndex) => {
     const partFunctionErrors = functionErrors[partIndex]?.length > 0 ? functionErrors[partIndex].join('. ') : null;
@@ -537,7 +546,9 @@ const PiecewiseFunctionContainer = ({ index, value, onChange, onDelete, onFieldE
     return (
       <div
         key={partIndex}
-        className="mb-4 last:mb-0"
+        id={`piecewise-function-${index}-part-${partIndex}`}
+        tabIndex={-1}
+        className="mb-4 last:mb-0 outline-none"
         role="group"
         aria-label={`Part ${partIndex + 1} of ${parts.length}`}
       >
@@ -617,7 +628,8 @@ const PiecewiseFunctionContainer = ({ index, value, onChange, onDelete, onFieldE
       <label
         id={`piecewise-function-${index}-label`}
         htmlFor={`piecewise-function-${index}-part-0-function`}
-        className="block text-sm font-medium text-descriptions"
+        tabIndex={-1}
+        className="block text-sm font-medium text-descriptions outline-none"
       >
         Function {index + 1} (piecewise)
       </label>
