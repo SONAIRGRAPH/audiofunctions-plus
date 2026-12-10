@@ -5,8 +5,7 @@ import { useMixer } from "../../../context/MixerContext";
 import { useGraphContext } from "../../../context/GraphContext";
 import { MIXER_CATALOG, catalogEntry, channelLabel, channelRange } from "../../../audio/mixerCatalog";
 import { SegmentedOptions, VolumeControl } from "./SettingControls";
-import { useInfoToast } from "../../../context/InfoToastContext";
-import { useEscapeToCancel, useStatusMessage } from "./dialogUtils";
+import { useEscapeToCancel, useStatusMessage, useCloseFeedback } from "./dialogHooks";
 
 /**
  * Audio mixer: volume and mute per sound group and per single sound, plus
@@ -85,7 +84,7 @@ const MixerDialog = ({ isOpen, onClose }) => {
   } = useMixer();
 
   const { functionDefinitions, focusChart } = useGraphContext();
-  const { showInfoToast } = useInfoToast();
+  const notify = useCloseFeedback();
   // The function the user is exploring; the instruments group previews it
   const activeFunctionId = functionDefinitions?.find((func) => func.isActive)?.id ?? null;
 
@@ -139,7 +138,7 @@ const MixerDialog = ({ isOpen, onClose }) => {
   const handleSave = () => {
     snapshotRef.current = null;
     if (JSON.stringify(getSettingsSnapshot()) !== openStateRef.current) {
-      showInfoToast("Mixer settings saved", 1500);
+      notify("Mixer settings saved", 1500);
     }
     closeDialog();
   };
@@ -150,7 +149,7 @@ const MixerDialog = ({ isOpen, onClose }) => {
       restoreSettingsSnapshot(snapshotRef.current);
       snapshotRef.current = null;
     }
-    showInfoToast("Changes discarded", 1500);
+    notify("Changes discarded", 1500);
     closeDialog();
   };
 

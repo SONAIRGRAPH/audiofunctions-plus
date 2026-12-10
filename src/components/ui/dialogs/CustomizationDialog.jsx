@@ -27,8 +27,7 @@ import {
 } from "../../../utils/prefs";
 import { SegmentedOptions } from "./SettingControls";
 import { useGraphContext } from "../../../context/GraphContext";
-import { useInfoToast } from "../../../context/InfoToastContext";
-import { useEscapeToCancel, useStatusMessage } from "./dialogUtils";
+import { useEscapeToCancel, useStatusMessage, useCloseFeedback } from "./dialogHooks";
 
 /**
  * Every adjustable axis below the color palette, grouped into sections.
@@ -164,7 +163,7 @@ const appearanceState = () => JSON.stringify([getTheme(), getThemeMode(), getPre
  */
 const CustomizationDialog = ({ isOpen, onClose }) => {
   const { focusChart } = useGraphContext();
-  const { showInfoToast } = useInfoToast();
+  const notify = useCloseFeedback();
   const snapshotRef = useRef(null);
   const openStateRef = useRef(null);
   const [statusMessage, announceStatus] = useStatusMessage();
@@ -217,7 +216,7 @@ const CustomizationDialog = ({ isOpen, onClose }) => {
   // Save button and click outside
   const handleSave = () => {
     snapshotRef.current = null;
-    if (appearanceState() !== openStateRef.current) showInfoToast("Appearance saved", 1500);
+    if (appearanceState() !== openStateRef.current) notify("Appearance saved", 1500);
     closeDialog();
   };
 
@@ -227,7 +226,7 @@ const CustomizationDialog = ({ isOpen, onClose }) => {
       restorePreferenceSnapshot(snapshotRef.current);
       snapshotRef.current = null;
     }
-    showInfoToast("Changes discarded", 1500);
+    notify("Changes discarded", 1500);
     closeDialog();
   };
 

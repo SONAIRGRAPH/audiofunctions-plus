@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Description, Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
 import { useGraphContext } from "../../../context/GraphContext";
-import { useInfoToast } from "../../../context/InfoToastContext";
-import { useEscapeToCancel, useStatusMessage } from "./dialogUtils";
+import { useEscapeToCancel, useStatusMessage, useCloseFeedback } from "./dialogHooks";
 
 const FIELDS = ["xMin", "xMax", "yMin", "yMax"];
 const AXIS_FIELDS = { x: ["xMin", "xMax"], y: ["yMin", "yMax"] };
@@ -78,7 +77,7 @@ const toDraft = (bounds) =>
  */
 const ChangeGraphBoundDialog = ({ isOpen, onClose }) => {
     const { graphBounds, setGraphBounds, focusChart, graphSettings } = useGraphContext();
-    const { showInfoToast } = useInfoToast();
+    const notify = useCloseFeedback();
     const graphBoundsBackup = useRef(null);
     const inputRefs = useRef({});
     const [draft, setDraft] = useState(() => toDraft(graphBounds));
@@ -196,7 +195,7 @@ const ChangeGraphBoundDialog = ({ isOpen, onClose }) => {
         if (graphBoundsBackup.current !== null) {
             setGraphBounds(graphBoundsBackup.current);
         }
-        showInfoToast("Changes discarded", 1500);
+        notify("Changes discarded", 1500);
         closeDialog();
     };
 
@@ -214,7 +213,7 @@ const ChangeGraphBoundDialog = ({ isOpen, onClose }) => {
 
         const backup = graphBoundsBackup.current;
         const changed = !backup || FIELDS.some((field) => parseBound(draft[field]) !== backup[field]);
-        if (changed) showInfoToast("Graph bounds updated", 1500);
+        if (changed) notify("Graph bounds updated", 1500);
         closeDialog();
     };
 

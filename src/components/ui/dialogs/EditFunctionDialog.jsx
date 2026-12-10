@@ -2,8 +2,6 @@ import React, { useState, useEffect, useRef } from "react";
 import { Description, Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
 import { Delete } from "lucide-react";
 import { useGraphContext } from "../../../context/GraphContext";
-import { useInfoToast } from "../../../context/InfoToastContext";
-import { useAnnouncement } from "../../../context/AnnouncementContext";
 import {
   getFunctionCount,
   nextFunctionName,
@@ -15,7 +13,7 @@ import {
   isFunctionActiveN,
 } from "../../../utils/graphObjectOperations";
 import { isAssignment } from "../../../utils/parse.js";
-import { useEscapeToCancel, focusFirstInvalid, useStatusMessage } from "./dialogUtils";
+import { useEscapeToCancel, focusFirstInvalid, useStatusMessage, useCloseFeedback } from "./dialogHooks";
 
 /** "x^2" -> "f(x) = x^2"; a definition that already assigns stays as it is. */
 const withAssignment = (expression) =>
@@ -62,8 +60,7 @@ const sameDefinition = (a, b) =>
  */
 const EditFunctionDialog = ({ isOpen, onClose }) => {
   const { functionDefinitions, setFunctionDefinitions, graphSettings, focusChart, inputErrors, setInputErrors } = useGraphContext();
-  const { showInfoToast } = useInfoToast();
-  const { announce } = useAnnouncement();
+  const notify = useCloseFeedback();
   const functionDefinitionsBackup = useRef(null);
   const panelRef = useRef(null);
   const [statusMessage, announceStatus] = useStatusMessage();
@@ -202,7 +199,7 @@ const EditFunctionDialog = ({ isOpen, onClose }) => {
       setFunctionDefinitions(functionDefinitionsBackup.current);
     }
     setInputErrors({});
-    showInfoToast("Changes discarded", 1500);
+    notify("Changes discarded", 1500);
     closeDialog();
   };
 
@@ -243,13 +240,11 @@ const EditFunctionDialog = ({ isOpen, onClose }) => {
         return !backupFunc || !sameDefinition(func.functionDef, backupFunc.functionDef);
       });
 
-    // Global live region and toast: the dialog's own region disappears as it closes
     if (clearedFunctions.length > 0) {
       const message = `Landmarks from ${clearedFunctions.join(', ')} removed because the function changed.`;
-      announce(message);
-      showInfoToast(message, 3000);
+      notify(message, 3000);
     } else if (changed) {
-      showInfoToast("Functions saved", 1500);
+      notify("Functions saved", 1500);
     }
 
     closeDialog();

@@ -2,7 +2,7 @@ import React from "react";
 import { Description, Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
 import { ChevronRight, ExternalLink, Globe, Github } from "lucide-react";
 import { useGraphContext } from "../../../context/GraphContext";
-import { useStatusMessage } from "./dialogUtils";
+import { useStatusMessage } from "./dialogHooks";
 import packageJson from '../../../../package.json';
 
 const LIBRARIES = [

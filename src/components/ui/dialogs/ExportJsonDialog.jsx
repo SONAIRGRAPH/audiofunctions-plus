@@ -1,8 +1,7 @@
 import React, { useRef } from "react";
 import { Description, Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
 import { useGraphContext } from "../../../context/GraphContext";
-import { useInfoToast } from "../../../context/InfoToastContext";
-import { useStatusMessage } from "./dialogUtils";
+import { useStatusMessage, useCloseFeedback } from "./dialogHooks";
 import { ExportSettingsFields, downloadJson, useExportSettings } from "./ExportSettingsFields";
 
 /**
@@ -12,7 +11,7 @@ import { ExportSettingsFields, downloadJson, useExportSettings } from "./ExportS
  */
 const ExportJsonDialog = ({ isOpen, onClose }) => {
   const { focusChart } = useGraphContext();
-  const { showInfoToast } = useInfoToast();
+  const notify = useCloseFeedback();
   const [statusMessage, announceStatus] = useStatusMessage();
   const panelRef = useRef(null);
   const settings = useExportSettings(isOpen);
@@ -36,7 +35,7 @@ const ExportJsonDialog = ({ isOpen, onClose }) => {
       console.error("Download error:", err);
       return;
     }
-    showInfoToast("JSON file downloaded", 2000);
+    notify("JSON file downloaded", 2000);
     closeDialog();
   };
 

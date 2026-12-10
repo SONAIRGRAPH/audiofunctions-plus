@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { useGraphContext } from "../../../context/GraphContext";
-import { focusFirstInvalid } from "./dialogUtils";
+import { focusFirstInvalid } from "./dialogHooks";
 
 /**
  * Settings that travel with an exported or shared graph: the restriction mode

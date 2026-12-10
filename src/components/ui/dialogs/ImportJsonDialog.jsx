@@ -2,9 +2,8 @@ import React, { useState, useEffect, useRef } from "react";
 import { Description, Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
 import { Upload, FileJson } from "lucide-react";
 import { useGraphContext } from "../../../context/GraphContext";
-import { useInfoToast } from "../../../context/InfoToastContext";
 import { validateJsonData } from "../../../utils/validateGraphObject";
-import { useStatusMessage } from "./dialogUtils";
+import { useStatusMessage, useCloseFeedback } from "./dialogHooks";
 
 /**
  * Close behaviour of an action dialog: Escape and a click outside only close,
@@ -13,7 +12,7 @@ import { useStatusMessage } from "./dialogUtils";
  */
 const ImportJsonDialog = ({ isOpen, onClose }) => {
   const { setFunctionDefinitions, setGraphSettings, setGraphBounds, focusChart } = useGraphContext();
-  const { showInfoToast } = useInfoToast();
+  const notify = useCloseFeedback();
   const [statusMessage, announceStatus] = useStatusMessage();
   const [isDragOver, setIsDragOver] = useState(false);
   const [selectedFile, setSelectedFile] = useState(null);
@@ -133,7 +132,7 @@ const ImportJsonDialog = ({ isOpen, onClose }) => {
       return;
     }
 
-    showInfoToast('Data imported', 2000);
+    notify('Data imported', 2000);
     closeDialog();
   };
 

@@ -1,11 +1,10 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Description, Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
 import { useGraphContext } from "../../../context/GraphContext";
-import { useInfoToast } from "../../../context/InfoToastContext";
 import { updateLandmarkWithValidation, validateLandmarkCoordinates, removeLandmarkWithValidation } from "../../../utils/graphObjectOperations";
 import { useMixer } from "../../../context/MixerContext";
 import { MIXER_CHANNELS } from "../../../audio/mixerBus";
-import { focusFirstInvalid, useEscapeToCancel, useStatusMessage } from "./dialogUtils";
+import { focusFirstInvalid, useEscapeToCancel, useStatusMessage, useCloseFeedback } from "./dialogHooks";
 
 /** Accepts a decimal comma as well, since many users type "0,5". */
 const parseX = (text) => {
@@ -45,7 +44,7 @@ const isTextField = (element) =>
  */
 const EditLandmarkDialog = ({ isOpen, onClose, landmarkData = null }) => {
   const { functionDefinitions, setFunctionDefinitions, evaluateFunctionAt, focusChart } = useGraphContext();
-  const { showInfoToast } = useInfoToast();
+  const notify = useCloseFeedback();
   const [statusMessage, announceStatus] = useStatusMessage();
   const panelRef = useRef(null);
   const functionDefinitionsBackup = useRef(null);
@@ -204,13 +203,13 @@ const EditLandmarkDialog = ({ isOpen, onClose, landmarkData = null }) => {
     functionDefinitionsBackup.current = null;
 
     if (isNewLandmark) {
-      showInfoToast(`Landmark added${shortcut ? ` (Ctrl+${shortcut})` : ''}`, 2000);
+      notify(`Landmark added${shortcut ? ` (Ctrl+${shortcut})` : ''}`, 2000);
     } else if (
       updates.label !== (landmark.label || "")
       || updates.x !== landmark.x
       || updates.shape !== (landmark.shape || "triangle")
     ) {
-      showInfoToast("Landmark updated", 1500);
+      notify("Landmark updated", 1500);
     }
 
     closeDialog();
@@ -223,7 +222,7 @@ const EditLandmarkDialog = ({ isOpen, onClose, landmarkData = null }) => {
       setFunctionDefinitions(functionDefinitionsBackup.current);
     }
     functionDefinitionsBackup.current = null;
-    showInfoToast(isNewLandmark ? "New landmark discarded" : "Changes discarded", 1500);
+    notify(isNewLandmark ? "New landmark discarded" : "Changes discarded", 1500);
     closeDialog();
   };
 
@@ -246,7 +245,7 @@ const EditLandmarkDialog = ({ isOpen, onClose, landmarkData = null }) => {
 
     setFunctionDefinitions(result.definitions);
     functionDefinitionsBackup.current = null;
-    showInfoToast(`${landmarkName} deleted`, 2000);
+    notify(`${landmarkName} deleted`, 2000);
     closeDialog();
   };
 

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Description, Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
 import { Copy, Check } from "lucide-react";
 import { useGraphContext } from "../../../context/GraphContext";
-import { useStatusMessage } from "./dialogUtils";
+import { useStatusMessage } from "./dialogHooks";
 
 /**
  * Shows the link made by the Share dialog. Escape, a click outside and Done

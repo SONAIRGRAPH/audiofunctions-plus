@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useInfoToast } from "../../../context/InfoToastContext";
+import { useAnnouncement } from "../../../context/AnnouncementContext";
 
 /**
  * Escape cancels a settings dialog while it is open.
@@ -53,6 +55,25 @@ export function useStatusMessage(clearAfterMs = 3000) {
   useEffect(() => () => clearTimeout(timerRef.current), []);
 
   return [message, announce];
+}
+
+/**
+ * Feedback after a dialog closes: an info toast plus the same text through
+ * the global live region (the toast is aria-hidden). The announcement waits
+ * until focus is back on the chart (focusChart runs after 100 ms); the focus
+ * change would cut it off otherwise.
+ */
+export function useCloseFeedback() {
+  const { showInfoToast } = useInfoToast();
+  const { announce } = useAnnouncement();
+
+  return useCallback(
+    (message, timeout) => {
+      showInfoToast(message, timeout);
+      setTimeout(() => announce(message), 300);
+    },
+    [showInfoToast, announce]
+  );
 }
 
 /** Focuses the first field marked aria-invalid inside `container`. */

@@ -1,10 +1,9 @@
 import React, { useRef, useState } from "react";
 import { Description, Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
 import { useGraphContext } from "../../../context/GraphContext";
-import { useInfoToast } from "../../../context/InfoToastContext";
 import ShareLinkDialog from "./ShareLinkDialog";
 import { encodeToImportLink } from '../../../utils/urlUtils';
-import { useStatusMessage } from "./dialogUtils";
+import { useStatusMessage, useCloseFeedback } from "./dialogHooks";
 import { ExportSettingsFields, downloadJson, useExportSettings } from "./ExportSettingsFields";
 
 /**
@@ -14,7 +13,7 @@ import { ExportSettingsFields, downloadJson, useExportSettings } from "./ExportS
  */
 const ShareDialog = ({ isOpen, onClose }) => {
   const { focusChart } = useGraphContext();
-  const { showInfoToast } = useInfoToast();
+  const notify = useCloseFeedback();
   const [statusMessage, announceStatus] = useStatusMessage();
   const [showLinkDialog, setShowLinkDialog] = useState(false);
   const [generatedLink, setGeneratedLink] = useState('');
@@ -58,7 +57,7 @@ const ShareDialog = ({ isOpen, onClose }) => {
       console.error("Download error:", err);
       return;
     }
-    showInfoToast("JSON file downloaded", 2000);
+    notify("JSON file downloaded", 2000);
     closeDialog();
   };
 

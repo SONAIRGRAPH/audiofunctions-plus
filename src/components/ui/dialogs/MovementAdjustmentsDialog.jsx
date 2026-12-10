@@ -1,9 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Description, Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
 import { useGraphContext } from "../../../context/GraphContext";
-import { useInfoToast } from "../../../context/InfoToastContext";
 import { MIN_SPEED, MIN_STEP_SIZE, nextSpeed, nextStepSize } from "../../../utils/movementSettings";
-import { useEscapeToCancel, useStatusMessage } from "./dialogUtils";
+import { useEscapeToCancel, useStatusMessage, useCloseFeedback } from "./dialogHooks";
 
 /** Accepts a decimal comma as well, since many users type "0,5". */
 const parseValue = (text) => {
@@ -41,7 +40,7 @@ const validateValue = (key, text) => {
  */
 const MovementAdjustmentsDialog = ({ isOpen, onClose }) => {
   const { PlayFunction, setPlayFunction, stepSize, setStepSize, focusChart } = useGraphContext();
-  const { showInfoToast } = useInfoToast();
+  const notify = useCloseFeedback();
   const backup = useRef(null);
   const inputRefs = useRef({});
   const [draft, setDraft] = useState({ speed: "", stepSize: "" });
@@ -79,7 +78,7 @@ const MovementAdjustmentsDialog = ({ isOpen, onClose }) => {
     if (backup.current) {
       FIELD_KEYS.forEach((key) => apply(key, backup.current[key]));
     }
-    showInfoToast("Changes discarded", 1500);
+    notify("Changes discarded", 1500);
     closeDialog();
   };
 
@@ -97,7 +96,7 @@ const MovementAdjustmentsDialog = ({ isOpen, onClose }) => {
 
     const changed = !backup.current
       || FIELD_KEYS.some((key) => parseValue(draft[key]) !== backup.current[key]);
-    if (changed) showInfoToast("Movement settings updated", 1500);
+    if (changed) notify("Movement settings updated", 1500);
     closeDialog();
   };
 
