@@ -302,7 +302,7 @@ const PAGES = [
 /**
  * The tutorial. Opened by hand (F1, palette), Escape, a click outside, Skip
  * and Finish close it. Opened automatically on the first visit, only Finish
- * does.
+ * and Skip do, and Skip asks first.
  *
  * Focus goes to the page content (named by title and page number) on opening
  * and on every page change.
@@ -345,6 +345,16 @@ const WelcomeDialog = ({ isOpen, onClose, isAutoOpened = false }) => {
     }
     onClose();
     setTimeout(() => focusChart(), 100);
+  };
+
+  // On the first visit, skipping should be a decision: say how to get back
+  const handleSkip = () => {
+    if (isAutoOpened && !window.confirm(
+      "Skip the introduction?\n\n" +
+      "It can be important to unsderstand this application. " +
+      `To open it again, press F1 on the graph or search for "Help" in the command palette (${shortcutGlyphs(["Mod", "K"])}).`
+    )) return;
+    handleClose();
   };
 
   const page = PAGES[currentPage];
@@ -405,12 +415,9 @@ const WelcomeDialog = ({ isOpen, onClose, isAutoOpened = false }) => {
                 Previous
               </button>
 
-              {/* Only show Skip button if not auto-opened */}
-              {!isAutoOpened && (
-                <button type="button" onClick={handleClose} className="btn-secondary">
-                  Skip
-                </button>
-              )}
+              <button type="button" onClick={handleSkip} className="btn-secondary">
+                Skip
+              </button>
 
               <button
                 type="button"
