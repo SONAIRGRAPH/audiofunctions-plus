@@ -1,143 +1,297 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Description, Dialog, DialogPanel, DialogTitle } from "@headlessui/react";
-import { ChevronLeft, ChevronRight, Check, BookOpen } from "lucide-react";
+import { ChevronLeft, ChevronRight, Check, BookOpen, GraduationCap, MoveHorizontal, AudioLines, Bell, Headphones, Command, Speech, Focus } from "lucide-react";
 import { useGraphContext } from "../../../context/GraphContext";
+import { hotkeyFor } from "../hotkeys";
+import { shortcutGlyphs, shortcutSpeech } from "../command-palette/shortcuts";
+import { THEME_MODES, themeFamilyOf, getTheme, getThemeMode, selectThemeFamily, selectThemeMode, setTheme } from "../../../utils/theme";
+import { PalettePicker, SegmentedOptions } from "./SettingControls";
+import { FONT_AXIS, TEXT_SIZE_AXIS, MODE_LABELS, optionsOf } from "./appearanceAxes";
+
+// TODO: set the links
+const LINKS = {
+  functionsIntro: null,
+  earcons: null,
+  guide: null,
+};
 
 /** Visible text plus a hint for screen readers that a new tab opens. */
 const NewTabHint = () => <span className="sr-only">(opens in new tab)</span>;
 
-const openGuide = (path = "") => {
-  window.open(`https://sonairgraph.github.io/audiofunctions-plus/${path}`, '_blank');
+const LinkButton = ({ url, icon, children }) => (
+  <button
+    type="button"
+    onClick={() => url && window.open(url, '_blank', 'noopener,noreferrer')}
+    className="btn-secondary flex items-center gap-2"
+  >
+    {icon}
+    {children}
+    <NewTabHint />
+  </button>
+);
+
+/**
+ * Keys as the palette shows them: glyphs on screen, spelled out for screen
+ * readers. `combos` are alternatives ("← or →"), each one a key combination.
+ */
+const Keys = ({ combos }) => (
+  <>
+    {combos.map((combo, index) => (
+      <React.Fragment key={combo.join("+")}>
+        {index > 0 && (
+          <>
+            <span aria-hidden="true"> / </span>
+            <span className="sr-only"> or </span>
+          </>
+        )}
+        <kbd className="kbd" aria-hidden="true">{shortcutGlyphs(combo)}</kbd>
+        <span className="sr-only">{shortcutSpeech(combo)}</span>
+      </React.Fragment>
+    ))}
+  </>
+);
+
+/** Keys of commands from the hotkey table, so the list follows it. */
+const CommandKeys = ({ ids }) => <Keys combos={ids.map(hotkeyFor)} />;
+
+/** Collapsible section, styled like the one in About. */
+const Disclosure = ({ title, children }) => (
+  <details className="group">
+    <summary className="flex items-center gap-2 w-fit font-semibold text-titles cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden">
+      <ChevronRight className="w-4 h-4 transition-transform group-open:rotate-90" aria-hidden="true" />
+      {title}
+    </summary>
+    <div className="mt-3">{children}</div>
+  </details>
+);
+
+/**
+ * Icon on a disc in the colors of the primary button (.icon-badge in
+ * components.css), so it follows every theme.
+ */
+const IconBadge = ({ icon: IconComponent }) => (
+  <span className="inline-flex items-center justify-center w-11 h-11 shrink-0 rounded-full icon-badge" aria-hidden="true">
+    {React.createElement(IconComponent, { className: "w-6 h-6" })}
+  </span>
+);
+
+/** One part of the sound, as a card: icon, name, what it tells you. */
+const SoundCard = ({ icon, title, children }) => (
+  <li className="shortcut-reference-box flex flex-col gap-2">
+    <IconBadge icon={icon} />
+    <h3 className="font-semibold text-titles">{title}</h3>
+    <p className="text-sm text-descriptions">{children}</p>
+  </li>
+);
+
+/** A card of keys, each right before what it does. */
+const KeyGroup = ({ title, rows }) => (
+  <div className="shortcut-reference-box">
+    <h2 className="text-titles font-semibold mb-1">{title}</h2>
+    <ul className="divide-y divide-border">
+      {rows.map(([keys, text]) => (
+        <li key={text} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2 last:pb-0">
+          <span className="whitespace-nowrap">{keys}</span>
+          <span className="text-descriptions">{text}</span>
+        </li>
+      ))}
+    </ul>
+  </div>
+);
+
+/** A labelled dropdown for one appearance axis, without its description. */
+const CompactSelect = ({ axis, onChange }) => {
+  const id = `welcome-${axis.pref.key}`;
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="customize-legend">{axis.label}</label>
+      <div className="text-input-outer pr-1.5">
+        <select
+          id={id}
+          value={axis.pref.get()}
+          onChange={(e) => onChange(e.target.value)}
+          className="grow text-input-inner"
+        >
+          {optionsOf(axis).map((option) => (
+            <option key={option.value} value={option.value} className="bg-background text-txt">
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </div>
+    </div>
+  );
 };
 
-// Tutorial pages
+/**
+ * First page: the display settings people may need before they can read the
+ * rest. They apply right away and are stored, as in Customize Appearance.
+ */
+const SetupPage = () => {
+  // Preferences live outside React; bumped after every change to re-read them
+  const [, setRevision] = useState(0);
+  const apply = (change) => {
+    change();
+    setRevision((revision) => revision + 1);
+  };
+
+  const palette = getTheme();
+  // Standalone themes have no light or dark variant
+  const hasModes = Boolean(themeFamilyOf(palette));
+
+  return (
+    <div className="@container space-y-6">
+      <p className="text-titles text-lg">
+        First, set up the display the way you read best.
+      </p>
+
+      <SegmentedOptions
+        name="welcome-mode"
+        legend="Light or dark"
+        options={THEME_MODES.map((value) => ({ value, label: MODE_LABELS[value] }))}
+        value={getThemeMode()}
+        onChange={(value) => apply(() => selectThemeMode(value))}
+        disabled={!hasModes}
+      />
+
+      <fieldset>
+        <legend className="customize-legend">Color palette</legend>
+        <PalettePicker
+          name="welcome-palette"
+          palette={palette}
+          mode={getThemeMode()}
+          onFamily={(family) => apply(() => selectThemeFamily(family.id))}
+          onStandalone={(theme) => apply(() => setTheme(theme.id))}
+          compact
+        />
+      </fieldset>
+
+      <div className="grid gap-4 @md:grid-cols-2">
+        <CompactSelect axis={FONT_AXIS} onChange={(value) => apply(() => FONT_AXIS.pref.set(value))} />
+        <CompactSelect axis={TEXT_SIZE_AXIS} onChange={(value) => apply(() => TEXT_SIZE_AXIS.pref.set(value))} />
+      </div>
+
+      <p className="text-descriptions">
+        More options, such as spacing and line width, are in Customize Appearance. Open it any time from the command palette.
+      </p>
+    </div>
+  );
+};
+
 const PAGES = [
   {
     title: "Welcome to AudioFunctions+",
+    content: <SetupPage />,
+  },
+  {
+    title: "Hear the graph",
     content: (
-      <div className="space-y-4">
-        <p className="text-descriptions">
-          Welcome to AudioFunctions+, an innovative tool for exploring mathematical functions through interactive sonification.
+      <div className="@container space-y-6">
+        <p className="text-titles text-lg">
+          AudioFunctions+ lets you hear the graph of a function. A cursor sits on the graph and sounds its value at that point.
+          Move it with the arrow keys or the mouse, or let it play through the function on its own.
         </p>
-        <p className="text-descriptions">
-          This tutorial will guide you through the main features and help you get started with creating and exploring mathematical functions.
-        </p>
-        <div className="info-box" role="note">
+
+        <div>
+          <h2 className="text-titles font-semibold mb-3">What you hear</h2>
+          <ul className="grid gap-3 @xl:grid-cols-3">
+            <SoundCard icon={AudioLines} title="Pitch is the y value">
+              Higher values sound higher, lower values lower.
+            </SoundCard>
+            <SoundCard icon={MoveHorizontal} title="Stereo is the x position">
+              Left in the chart is left in your ears, right is right.
+            </SoundCard>
+            <SoundCard icon={Bell} title="Earcons and noise">
+              Short sounds mark events like edges or landmarks. Noise means y is below zero.
+            </SoundCard>
+          </ul>
+        </div>
+
+        <div className="info-box flex gap-3 items-center" role="note">
+          <IconBadge icon={Headphones} />
           <p className="text-descriptions">
-            <strong>Tip:</strong> You can always access this tutorial again through the Help section in the command palette (<kbd className="kbd">Ctrl+K</kbd> or <kbd className="kbd">Cmd+K</kbd>) or by pressing <kbd className="kbd">F1</kbd>
+            <strong>Use headphones</strong>, ideally wired ones. Stereo only works with two ears, and Bluetooth can delay the sound. If some sounds are too loud or too quiet, adjust them in the audio mixer.
           </p>
         </div>
 
-        {/* User Guide link section */}
-        <div className="shortcut-reference-box">
-          <h2 className="text-titles font-semibold mb-3">Complete Documentation</h2>
-          <p className="text-descriptions text-sm mb-4">
-            This tutorial provides a quick overview of the main features. For comprehensive documentation including all shortcuts, and advanced features, visit our detailed user guide.
-          </p>
-          <button
-            type="button"
-            onClick={() => openGuide()}
-            className="btn-primary flex items-center gap-2 justify-center"
-          >
-            <BookOpen className="w-4 h-4" aria-hidden="true" />
-            View Complete Guide
-            <NewTabHint />
-          </button>
+        <Disclosure title="How the view changes the sound">
+          <ul className="list-disc pl-5 space-y-2 text-descriptions">
+            <li>You hear what you see: only the part of the graph that is in view.</li>
+            <li>Pitch follows the view: the bottom edge is the lowest tone, the top edge the highest. After zooming or panning, the same value can sound different.</li>
+            <li>Where no graph is drawn at the cursor, there is no tone either, but a short earcon. This happens where the graph runs out of view or the function is not defined.</li>
+            <li>Zoom with <CommandKeys ids={["zoom-in", "zoom-out"]} />, pan with <CommandKeys ids={["pan-up", "pan-left", "pan-down", "pan-right"]} />, and reset the view with <CommandKeys ids={["reset-view"]} />.</li>
+          </ul>
+        </Disclosure>
+
+        <div className="flex flex-wrap gap-3">
+          <LinkButton url={LINKS.functionsIntro} icon={<GraduationCap className="w-4 h-4" aria-hidden="true" />}>Introduction to functions</LinkButton>
+          <LinkButton url={LINKS.earcons} icon={<BookOpen className="w-4 h-4" aria-hidden="true" />}>All earcons</LinkButton>
         </div>
       </div>
     )
   },
   {
-    title: "Navigation and Sonification",
+    title: "Keys to get started",
     content: (
-      <div className="space-y-4">
-        <p className="text-descriptions">
-          AudioFunctions+ offers multiple ways to explore your functions with both visual and audio feedback.
+      <div className="@container space-y-4">
+        <div className="info-box flex flex-col @sm:flex-row gap-3 @sm:gap-4 @sm:items-start" role="note">
+          <IconBadge icon={Command} />
+          <div className="space-y-2">
+            <h2 className="text-titles font-semibold">Everything is in the command palette</h2>
+            <p className="text-descriptions">
+              Press <Keys combos={[["Mod", "K"]]} /> to find every feature, including this introduction and the navigation help. Each command shows its key, and <Keys combos={[["F1"]]} /> explains it. Have a look around!
+            </p>
+          </div>
+        </div>
+
+        <KeyGroup
+          title="Moving around the graph"
+          rows={[
+            [<CommandKeys ids={["cursor-left", "cursor-right"]} />, "Move the cursor step by step"],
+            [<Keys combos={[["Shift", "ArrowLeft"], ["Shift", "ArrowRight"]]} />, "Glide along the graph"],
+            [<CommandKeys ids={["pan-up", "pan-left", "pan-down", "pan-right"]} />, "Move the view"],
+            [<CommandKeys ids={["play-function-space"]} />, "Play or pause from the cursor"],
+          ]}
+        />
+
+        <LinkButton url={LINKS.guide} icon={<BookOpen className="w-4 h-4" aria-hidden="true" />}>Full user guide</LinkButton>
+      </div>
+    )
+  },
+  {
+    title: "One last thing: focus on the graph",
+    content: (
+      <div className="@container space-y-4">
+        <p className="text-titles text-lg">
+          The keys for moving around only work while the graph has focus.
         </p>
-        <div className="space-y-3">
-          <div>
-            <h2 className="text-titles font-semibold">Keyboard Navigation:</h2>
-            <ul className="list-disc list-inside space-y-1 text-descriptions text-sm">
-              <li><kbd className="kbd">←</kbd> / <kbd className="kbd">→</kbd> or <kbd className="kbd">J</kbd> / <kbd className="kbd">L</kbd> - Move cursor step by step</li>
-              <li><kbd className="kbd">Shift</kbd> + (<kbd className="kbd">←</kbd> / <kbd className="kbd">→</kbd> or <kbd className="kbd">J</kbd> / <kbd className="kbd">L</kbd>) - Smooth continuous movement</li>
-              <li><kbd className="kbd">W/A/S/D</kbd> - Pan the view</li>
-              <li><kbd className="kbd">Z</kbd> - Zoom in</li>
-              <li><kbd className="kbd">Shift</kbd> + <kbd className="kbd">Z</kbd> - Zoom out</li>
+
+        <div className="info-box flex flex-col @sm:flex-row gap-3 @sm:gap-4 @sm:items-start" role="note">
+          <IconBadge icon={Focus} />
+          <div className="space-y-2">
+            <h2 className="text-titles font-semibold">How to tell</h2>
+            <ul className="list-disc pl-5 space-y-1 text-descriptions">
+              <li>On screen, the graph has a highlighted frame.</li>
+              <li>Screen readers announce “Interactive graph”.</li>
+              <li>Get there with Tab or a click. After a dialog or the command palette closes, focus goes back to the graph.</li>
             </ul>
           </div>
-          <div>
-            <h2 className="text-titles font-semibold">Audio Features:</h2>
-            <p className="text-descriptions">
-              As you navigate, you'll hear the function values as musical tones, making it easier to understand the mathematical relationships. You can switch between two different sonification modes by pressing <kbd className="kbd">I</kbd>. Additionally, there are various earcons (audio cues) that provide helpful feedback.
-            </p>
-            <div className="mt-3">
-              <button
-                type="button"
-                onClick={() => openGuide("earcons.html")}
-                className="btn-secondary flex items-center gap-2"
-              >
-                <BookOpen className="w-4 h-4" aria-hidden="true" />
-                Learn About Earcons
-                <NewTabHint />
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    )
-  },
-  {
-    title: "Other Actions",
-    content: (
-      <div className="space-y-4">
-        <p className="text-descriptions">
-          Beyond navigating functions, AudioFunctions+ offers many additional features through the <strong>Command Palette</strong>.
-        </p>
-
-        <div className="space-y-3">
-          <div>
-            <h2 className="text-titles font-semibold">Opening the Command Palette:</h2>
-            <kbd className="kbd">Ctrl+K</kbd> / <kbd className="kbd">Cmd+K</kbd> - Opens the Command Palette
-            <p className="text-descriptions text-sm mt-2">
-              The Command Palette is your central hub for all actions like "show current coordinates" or "switch sonification instrument". Many actions also have direct keyboard shortcuts (hotkeys).
-            </p>
-          </div>
-
-          <div className="info-box" role="note">
-            <p className="text-descriptions">
-              <strong>Tip:</strong> In the Command Palette, you can simply type part of a action name (e.g. "instrument", "coordinates") - you don't need to know the exact name!
-            </p>
-          </div>
         </div>
 
-        {/* Additional Resources section */}
-        <div className="shortcut-reference-box">
-          <h2 className="text-titles font-semibold mb-3">Additional Resources</h2>
-
-          <p className="text-descriptions text-sm mb-4">
-            For comprehensive documentation, visit our detailed program guide which includes a complete list of all keyboard shortcuts and advanced features.
-          </p>
-
-          <div className="flex flex-col sm:flex-row gap-3">
-            <button
-              type="button"
-              onClick={() => openGuide()}
-              className="btn-primary flex items-center gap-2 justify-center"
-            >
-              <BookOpen className="w-4 h-4" aria-hidden="true" />
-              View Complete Guide
-              <NewTabHint />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => openGuide("shortcuts.html")}
-              className="btn-secondary flex items-center gap-2 justify-center"
-            >
-              <BookOpen className="w-4 h-4" aria-hidden="true" />
-              Shortcuts Reference
-              <NewTabHint />
-            </button>
+        <div className="info-box flex flex-col @sm:flex-row gap-3 @sm:gap-4 @sm:items-start" role="note">
+          <IconBadge icon={Speech} />
+          <div className="space-y-2">
+            <h2 className="text-titles font-semibold">For screen reader users</h2>
+            <p className="text-descriptions">
+              On the graph, your screen reader should switch to focus mode by itself. If the keys do not reach the graph, for example because of your settings, switch it yourself:
+            </p>
+            <ul className="list-disc pl-5 space-y-1 text-descriptions">
+              <li>NVDA: <kbd className="kbd">NVDA+Space</kbd> turns on focus mode</li>
+              <li>JAWS: <kbd className="kbd">Insert+Z</kbd> turns off the virtual cursor, like forms mode</li>
+            </ul>
+            <p className="text-descriptions">
+              In JAWS, use <Keys combos={[["J"], ["L"]]} /> if the arrow keys do not move the cursor.
+            </p>
           </div>
         </div>
       </div>

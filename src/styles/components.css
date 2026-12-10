@@ -11,7 +11,8 @@
 /* ---------------------------------------------------------------------------
    Buttons
    --------------------------------------------------------------------------- */
-.btn-primary {
+.btn-primary,
+.icon-badge {
   background-color: var(--af-primary);
   color: var(--af-text-title);
   border-color: var(--af-primary);
@@ -75,7 +76,8 @@
 
 /* High contrast: bold black text on the accent color, plus a visible focus
    ring in the contrast color. */
-[data-theme^="high-contrast"] .btn-primary {
+[data-theme^="high-contrast"] .btn-primary,
+[data-theme^="high-contrast"] .icon-badge {
   background-color: var(--af-c-hc-accent);
   color: var(--af-c-hc-background);
   border-color: var(--af-c-hc-accent);

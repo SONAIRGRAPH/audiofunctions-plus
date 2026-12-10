@@ -339,7 +339,7 @@ const GraphView = () => {
     const board = JXG.JSXGraph.initBoard("jxgbox", {
       boundingbox: [graphBounds.xMin, graphBounds.yMax, graphBounds.xMax, graphBounds.yMin],
       grid: {
-        cssClass: "grid",
+        cssClass: "graph-grid",
         majorStep: stepSize
         // gridX: stepSize, // grid spacing for the x axis
         // gridY: stepSize, // grid spacing for the y axis
