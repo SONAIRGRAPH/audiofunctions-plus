@@ -180,7 +180,7 @@ const MixerDialog = ({ isOpen, onClose }) => {
     <Dialog open={isOpen} onClose={handleSave} className="relative">
       <div className="fixed inset-0 bg-overlay" aria-hidden="true" />
       <div className="dialog-container">
-        <DialogPanel className="dialog-panel w-full max-w-lg bg-background rounded-lg shadow-lg">
+        <DialogPanel className="dialog-panel w-full max-w-xl bg-background rounded-lg shadow-lg">
           <div className="dialog-body">
             <div className="p-6 pb-4">
               {/* Initial focus on the title, not on a slider: arrow keys would

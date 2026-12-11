@@ -169,7 +169,7 @@ const GoToXDialog = ({ isOpen, onClose }) => {
         <Dialog open={isOpen} onClose={handleGo}>
             <div className="fixed inset-0 bg-overlay" aria-hidden="true" />
             <div className="dialog-container">
-                <DialogPanel className="dialog-panel w-full max-w-md bg-background rounded-lg p-6 shadow-lg">
+                <DialogPanel className="dialog-panel w-full max-w-lg bg-background rounded-lg p-6 shadow-lg">
                     <DialogTitle className="text-lg font-bold text-titles">
                         Go to x
                     </DialogTitle>

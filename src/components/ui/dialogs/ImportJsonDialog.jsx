@@ -156,7 +156,7 @@ const ImportJsonDialog = ({ isOpen, onClose }) => {
       <div className="dialog-container">
         <DialogPanel
           onKeyDown={handleKeyDown}
-          className="dialog-panel w-full max-w-2xl bg-background rounded-lg shadow-lg"
+          className="dialog-panel w-full max-w-xl bg-background rounded-lg shadow-lg"
         >
           <div className="dialog-body">
             <div className="p-6 pb-4">
