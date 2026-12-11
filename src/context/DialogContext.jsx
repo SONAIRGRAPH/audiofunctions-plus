@@ -2,9 +2,10 @@
 import React, { createContext, useContext, useState } from "react";
 import EditFunctionDialog from "../components/ui/dialogs/EditFunctionDialog";
 import ChangeGraphBoundDialog from "../components/ui/dialogs/ChangeGraphBoundDialog";
+import GoToXDialog from "../components/ui/dialogs/GoToXDialog";
+import QuickAddFunctionDialog from "../components/ui/dialogs/QuickAddFunctionDialog";
 import ShowHideFunctionsDialog from "../components/ui/dialogs/ShowHideFunctionsDialog";
 import MovementAdjustmentsDialog from "../components/ui/dialogs/MovementAdjustmentsDialog";
-import SpeedAdjustmentDialog from "../components/ui/dialogs/SpeedAdjustmentDialog";
 import ShareDialog from "../components/ui/dialogs/shareDialog";
 import ExportJsonDialog from "../components/ui/dialogs/ExportJsonDialog";
 import ImportJsonDialog from "../components/ui/dialogs/ImportJsonDialog";
@@ -47,6 +48,18 @@ export function DialogProvider({ children }) {
         {...dialog.props}
       />
 
+      <GoToXDialog
+        isOpen={dialog.type === "go-to-x"}
+        onClose={closeDialog}
+        {...dialog.props}
+      />
+
+      <QuickAddFunctionDialog
+        isOpen={dialog.type === "quick-add-function"}
+        onClose={closeDialog}
+        {...dialog.props}
+      />
+
       <ShowHideFunctionsDialog
         isOpen={dialog.type === "showHide-functions"}
         onClose={closeDialog}
@@ -55,12 +68,6 @@ export function DialogProvider({ children }) {
 
       <MovementAdjustmentsDialog
         isOpen={dialog.type === "movement-adjustments"}
-        onClose={closeDialog}
-        {...dialog.props}
-      />
-
-      <SpeedAdjustmentDialog
-        isOpen={dialog.type === "speed-adjustment"}
         onClose={closeDialog}
         {...dialog.props}
       />

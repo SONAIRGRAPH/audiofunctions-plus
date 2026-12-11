@@ -339,7 +339,7 @@ const GraphView = () => {
     const board = JXG.JSXGraph.initBoard("jxgbox", {
       boundingbox: [graphBounds.xMin, graphBounds.yMax, graphBounds.xMax, graphBounds.yMin],
       grid: {
-        cssClass: "grid",
+        cssClass: "graph-grid",
         majorStep: stepSize
         // gridX: stepSize, // grid spacing for the x axis
         // gridY: stepSize, // grid spacing for the y axis
@@ -1212,6 +1212,12 @@ const GraphView = () => {
       }}
       onPointerDown={() => {
         ensureToneStarted();
+        // JSXGraph cancels pointerdown on the board, so a click would not move focus
+        // here: keyboard input stayed with the last clicked button (e.g. Space muted
+        // sound instead of playing). Focus explicitly so chart keys work again.
+        if (document.activeElement !== wrapperRef.current) {
+          wrapperRef.current?.focus({ preventScroll: true });
+        }
       }}
       onBlur={(e) => {
         e.target.style.borderColor = 'transparent';

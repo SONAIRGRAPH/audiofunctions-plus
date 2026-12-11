@@ -1,6 +1,6 @@
 import { Volume2, VolumeX, MapPin, Eye, Play, CirclePlay, MousePointer, MousePointerBan, SquareActivity, ChartSpline, CircleGauge, List, ZoomIn, ZoomOut,
   SwatchBook, SlidersHorizontal, SlidersVertical, Plus, Edit, Palette, SunMoon, Sun, Moon,
-  ChartArea, FileChartLine, FilePlus, Trash2, StepForward, StepBack, FastForward, Rewind, Import, Share2, FileUp, FileDown, ArrowRightFromLine, ArrowLeftFromLine, RotateCcw, Music, Ruler, HelpCircle, Info, Target, Move } from "lucide-react"
+  ChartArea, FileChartLine, FilePlus, Trash2, StepForward, StepBack, FastForward, Rewind, Import, Share2, FileUp, FileDown, SkipForward, SkipBack, ArrowLeftToLine, ArrowRightToLine,RotateCcw, Music, Ruler, HelpCircle, Info, Target, Move, LocateFixed } from "lucide-react"
 import { useGraphContext } from "../../context/GraphContext";
 import { useMixer } from "../../context/MixerContext";
 import { getFunctionNameN, getFunctionInstrumentN, getActiveFunctions, getLandmarksN } from "../../utils/graphObjectOperations";
@@ -143,30 +143,6 @@ export const usePaletteItems = () => {
         },
 
         {
-          id: "play-function",
-          label: "Play from Start",
-          keywords: toKeywords("play, run, complete, automatic, auto, autoplay, batch, sonify, listen, hear, full, entire, whole"),
-          perform: run("play-function"),
-          icon: <Play />,
-        },
-
-        {
-          id: "next-function",
-          label: "Next Function",
-          keywords: toKeywords("switch, function, next, rotate, cycle, change, active, select, navigate, iterate, loop"),
-          perform: run("next-function"),
-          icon: <ArrowRightFromLine />,
-        },
-
-        {
-          id: "prev-function",
-          label: "Previous Function",
-          keywords: toKeywords("switch, function, previous, prior, back, rotate, cycle, change, active, select, navigate"),
-          perform: run("prev-function"),
-          icon: <ArrowLeftFromLine />,
-        },
-
-        {
           id: "toggle-sonification-type",
           label: `Change Sonification-Instrument to ${currentSonificationType === 'discrete' ? 'Clarinet' : 'Guitar'}`,
           keywords: toKeywords("sonification, instrument, discrete, continuous, guitar, clarinet, toggle, sound, type, mode, timbre"),
@@ -180,6 +156,67 @@ export const usePaletteItems = () => {
           keywords: toKeywords("coordinates, position, location, cursor, point, x, y, current, where, place"),
           perform: run("show-coordinates"),
           icon: <MapPin />,
+        },
+
+
+        {
+          id: "play-function",
+          label: "Play from Start",
+          keywords: toKeywords("play, run, complete, automatic, auto, autoplay, batch, sonify, listen, hear, full, entire, whole"),
+          perform: run("play-function"),
+          icon: <Play />,
+        },
+
+        {
+          // Ids match hotkeys.js, so the palette shows Home / End as shortcut
+          id: "cursor-start",
+          label: "Move Cursor to Left Edge",
+          keywords: toKeywords("cursor, jump, move, go, left, start, beginning, first, edge, border, boundary, xmin, home, pos1"),
+          perform: run("cursor-start"),
+          icon: <ArrowLeftToLine />,
+        },
+
+        {
+          id: "cursor-end",
+          label: "Move Cursor to Right Edge",
+          keywords: toKeywords("cursor, jump, move, go, right, end, last, finish, edge, border, boundary, xmax"),
+          perform: run("cursor-end"),
+          icon: <ArrowRightToLine />,
+        },
+
+        ...(!isReadOnly && !isFullyRestricted ? [
+          {
+            id: "quick-add-function",
+            label: "Quick Add: Regular Function",
+            keywords: toKeywords("add, new, create, insert, function, formula, equation, quick, type, enter, regular"),
+            perform: () => commands["quick-add-function"](),
+            icon: <Plus />,
+          },
+        ] : []),
+
+        {
+          id: "next-function",
+          label: "Next Function",
+          keywords: toKeywords("switch, function, next, rotate, cycle, change, active, select, navigate, iterate, loop"),
+          perform: run("next-function"),
+          icon: <SkipForward />,
+        },
+
+        {
+          id: "prev-function",
+          label: "Previous Function",
+          keywords: toKeywords("switch, function, previous, prior, back, rotate, cycle, change, active, select, navigate"),
+          perform: run("prev-function"),
+          icon: <SkipBack />,
+        },
+
+        {
+          id: "go-to-x",
+          label: "Go to X Coordinate",
+          keywords: toKeywords("go, goto, jump, move, cursor, x, coordinate, position, value, enter, type, center"),
+          // Not run(): it would move focus to the chart, away from the dialog
+          perform: () => commands["go-to-x"](),
+          icon: <LocateFixed />,
         },
 
         {
@@ -221,6 +258,8 @@ export const usePaletteItems = () => {
           perform: run("reset-view"),
           icon: <RotateCcw />,
         },
+
+
 
       ],
     },
