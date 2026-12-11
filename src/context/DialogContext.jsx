@@ -3,6 +3,7 @@ import React, { createContext, useContext, useState } from "react";
 import EditFunctionDialog from "../components/ui/dialogs/EditFunctionDialog";
 import ChangeGraphBoundDialog from "../components/ui/dialogs/ChangeGraphBoundDialog";
 import GoToXDialog from "../components/ui/dialogs/GoToXDialog";
+import QuickAddFunctionDialog from "../components/ui/dialogs/QuickAddFunctionDialog";
 import ShowHideFunctionsDialog from "../components/ui/dialogs/ShowHideFunctionsDialog";
 import MovementAdjustmentsDialog from "../components/ui/dialogs/MovementAdjustmentsDialog";
 import ShareDialog from "../components/ui/dialogs/shareDialog";
@@ -49,6 +50,12 @@ export function DialogProvider({ children }) {
 
       <GoToXDialog
         isOpen={dialog.type === "go-to-x"}
+        onClose={closeDialog}
+        {...dialog.props}
+      />
+
+      <QuickAddFunctionDialog
+        isOpen={dialog.type === "quick-add-function"}
         onClose={closeDialog}
         {...dialog.props}
       />

@@ -37,6 +37,7 @@ export const HOTKEYS = {
   'show-view-bounds': { combos: [['V']], scope: 'global' },
   'reset-view': { combos: [['R']], scope: 'global' },
   'functions-menu': { combos: [['F']], scope: 'global' },
+  'quick-add-function': { combos: [['Shift', 'F']], scope: 'global' },
   'help': { combos: [['F1']], scope: 'global' },
   'add-landmark-quick': { combos: [['M']], scope: 'global' },
   'add-landmark': { combos: [['Mod', 'M']], scope: 'global' },

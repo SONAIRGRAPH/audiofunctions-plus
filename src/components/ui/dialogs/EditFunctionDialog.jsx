@@ -12,12 +12,8 @@ import {
   updateFunctionN,
   isFunctionActiveN,
 } from "../../../utils/graphObjectOperations";
-import { isAssignment } from "../../../utils/parse.js";
+import { withAssignment } from "../../../utils/parse.js";
 import { useEscapeToCancel, focusFirstInvalid, useStatusMessage, useCloseFeedback } from "./dialogHooks";
-
-/** "x^2" -> "f(x) = x^2"; a definition that already assigns stays as it is. */
-const withAssignment = (expression) =>
-  isAssignment(expression) ? expression : "f(x) = " + expression;
 
 /**
  * Every function in assignment form, without touching the objects passed in:

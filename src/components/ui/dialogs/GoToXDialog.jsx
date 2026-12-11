@@ -177,16 +177,6 @@ const GoToXDialog = ({ isOpen, onClose }) => {
                         Enter an x coordinate. The cursor moves there and the view follows, so the cursor is in its middle. Arrow Up and Down increase/decrease the value by 1. Press Enter to go there, Escape to cancel.
                     </Description>
 
-                    {/* Live region for status announcements */}
-                    <div
-                        aria-live="polite"
-                        aria-atomic="true"
-                        className="sr-only"
-                        role="status"
-                    >
-                        {statusMessage}
-                    </div>
-
                     {/* A form, so Enter in the field goes there */}
                     <form
                         noValidate
@@ -242,6 +232,12 @@ const GoToXDialog = ({ isOpen, onClose }) => {
                             </button>
                         </div>
                     </form>
+
+                    {/* Live region for status announcements. Last in the panel: text
+                        changing above the field shifts NVDA's browse mode cursor */}
+                    <div aria-live="polite" aria-atomic="true" className="sr-only" role="status">
+                        {statusMessage}
+                    </div>
                 </DialogPanel>
             </div>
         </Dialog>

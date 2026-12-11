@@ -235,7 +235,8 @@ export const usePaletteItems = () => {
           id: "go-to-x",
           label: "Go to X Coordinate",
           keywords: toKeywords("go, goto, jump, move, cursor, x, coordinate, position, value, enter, type, center"),
-          perform: run("go-to-x"),
+          // Not run(): it would move focus to the chart, away from the dialog
+          perform: () => commands["go-to-x"](),
           icon: <LocateFixed />,
         },
 
@@ -246,6 +247,16 @@ export const usePaletteItems = () => {
           perform: run("reset-view"),
           icon: <RotateCcw />,
         },
+
+        ...(!isReadOnly && !isFullyRestricted ? [
+          {
+            id: "quick-add-function",
+            label: "Quick Add: Regular Function",
+            keywords: toKeywords("add, new, create, insert, function, formula, equation, quick, type, enter, regular"),
+            perform: () => commands["quick-add-function"](),
+            icon: <Plus />,
+          },
+        ] : []),
 
       ],
     },
