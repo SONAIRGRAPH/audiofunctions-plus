@@ -42,6 +42,8 @@ export const HOTKEYS = {
   'add-landmark': { combos: [['Mod', 'M']], scope: 'global' },
   'delete-landmark': { combos: [['Delete']], scope: 'global' },
   'center-at-cursor': { combos: [['Mod', 'Z']], scope: 'global' },
+  // G for "go to": X is taken, a held X limits zoom to the x axis
+  'go-to-x': { combos: [['G']], scope: 'global' },
 
   // --- chart focus ----------------------------------------------------------
   // Plays with source "play_space", which GraphView renders differently from "play".

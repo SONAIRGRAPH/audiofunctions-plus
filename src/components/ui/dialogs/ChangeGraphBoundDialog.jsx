@@ -308,7 +308,7 @@ const ChangeGraphBoundDialog = ({ isOpen, onClose }) => {
                         Set View
                     </DialogTitle>
                     <Description className="text-descriptions">
-                        Here you can edit the displayed graph bounds. Each range must be between {minDiff} and {maxDiff} wide. Arrow Up and Down change a value by 1. Press Enter to save, Escape to cancel.
+                        Here you can edit the displayed graph bounds. Each range must be between {minDiff} and {maxDiff} wide. Arrow Up and Down increase/decrease a value by 1. Press Enter to save, Escape to cancel.
                     </Description>
 
                     {/* Live region for status announcements */}

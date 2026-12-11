@@ -1,6 +1,6 @@
 import { Volume2, VolumeX, MapPin, Eye, Play, CirclePlay, MousePointer, MousePointerBan, SquareActivity, ChartSpline, CircleGauge, List, ZoomIn, ZoomOut,
   SwatchBook, SlidersHorizontal, SlidersVertical, Plus, Edit, Palette, SunMoon, Sun, Moon,
-  ChartArea, FileChartLine, FilePlus, Trash2, StepForward, StepBack, FastForward, Rewind, Import, Share2, FileUp, FileDown, ArrowRightFromLine, ArrowLeftFromLine, ArrowLeftToLine, ArrowRightToLine,RotateCcw, Music, Ruler, HelpCircle, Info, Target, Move } from "lucide-react"
+  ChartArea, FileChartLine, FilePlus, Trash2, StepForward, StepBack, FastForward, Rewind, Import, Share2, FileUp, FileDown, ArrowRightFromLine, ArrowLeftFromLine, ArrowLeftToLine, ArrowRightToLine,RotateCcw, Music, Ruler, HelpCircle, Info, Target, Move, LocateFixed } from "lucide-react"
 import { useGraphContext } from "../../context/GraphContext";
 import { useMixer } from "../../context/MixerContext";
 import { getFunctionNameN, getFunctionInstrumentN, getActiveFunctions, getLandmarksN } from "../../utils/graphObjectOperations";
@@ -229,6 +229,14 @@ export const usePaletteItems = () => {
           keywords: toKeywords("cursor, jump, move, go, right, end, last, finish, edge, border, boundary, xmax"),
           perform: run("cursor-end"),
           icon: <ArrowRightToLine />,
+        },
+
+        {
+          id: "go-to-x",
+          label: "Go to X Coordinate",
+          keywords: toKeywords("go, goto, jump, move, cursor, x, coordinate, position, value, enter, type, center"),
+          perform: run("go-to-x"),
+          icon: <LocateFixed />,
         },
 
         {
