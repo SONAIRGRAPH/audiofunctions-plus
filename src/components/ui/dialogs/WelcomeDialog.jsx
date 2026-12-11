@@ -189,7 +189,7 @@ const PAGES = [
       <div className="@container space-y-6">
         <p className="text-titles text-lg">
           AudioFunctions+ lets you hear the graph of a function. A cursor sits on the graph and sounds its value at that point.
-          Move it with the arrow keys or the mouse, or let it play through the function on its own.
+          Move it with the arrow keys or the mouse, or press <CommandKeys ids={["play-function-space"]} /> to start playback from the cursor.
         </p>
 
         <div>
@@ -216,7 +216,7 @@ const PAGES = [
 
         <Disclosure title="How the view changes the sound">
           <ul className="list-disc pl-5 space-y-2 text-descriptions">
-            <li>You hear what you see: only the part of the graph that is in view.</li>
+            <li>You hear what you see: only the part of the graph that is in view. Press <CommandKeys ids={["show-view-bounds"]} /> to hear which x and y ranges are visible.</li>
             <li>Pitch follows the view: the bottom edge is the lowest tone, the top edge the highest. After zooming or panning, the same value can sound different.</li>
             <li>Where no graph is drawn at the cursor, there is no tone either, but a short earcon. This happens where the graph runs out of view or the function is not defined.</li>
             <li>Zoom with <CommandKeys ids={["zoom-in", "zoom-out"]} />, pan with <CommandKeys ids={["pan-up", "pan-left", "pan-down", "pan-right"]} />, and reset the view with <CommandKeys ids={["reset-view"]} />.</li>
@@ -249,8 +249,8 @@ const PAGES = [
           rows={[
             [<CommandKeys ids={["cursor-left", "cursor-right"]} />, "Move the cursor step by step"],
             [<Keys combos={[["Shift", "ArrowLeft"], ["Shift", "ArrowRight"]]} />, "Glide along the graph"],
-            [<CommandKeys ids={["pan-up", "pan-left", "pan-down", "pan-right"]} />, "Move the view"],
             [<CommandKeys ids={["play-function-space"]} />, "Play or pause from the cursor"],
+            [<CommandKeys ids={["pan-up", "pan-left", "pan-down", "pan-right"]} />, "Move the view"],
           ]}
         />
 
