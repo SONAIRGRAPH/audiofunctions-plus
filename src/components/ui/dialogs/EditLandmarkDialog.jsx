@@ -5,6 +5,8 @@ import { updateLandmarkWithValidation, validateLandmarkCoordinates, removeLandma
 import { useMixer } from "../../../context/MixerContext";
 import { MIXER_CHANNELS } from "../../../audio/mixerBus";
 import { focusFirstInvalid, useEscapeToCancel, useStatusMessage, useCloseFeedback } from "./dialogHooks";
+import { NUMBERED_HOTKEYS } from "../hotkeys";
+import { shortcutGlyphs } from "../command-palette/shortcuts";
 
 /** Accepts a decimal comma as well, since many users type "0,5". */
 const parseX = (text) => {
@@ -15,6 +17,10 @@ const parseX = (text) => {
 const formatY = (y) => (typeof y === "number" ? y.toFixed(6) : "");
 
 const MAX_LABEL_LENGTH = 100;
+
+// The digits a landmark can carry, in the order they are offered (1-9, then 0)
+const LANDMARK_KEYS = NUMBERED_HOTKEYS["jump-to-landmark"];
+const shortcutText = (digit) => shortcutGlyphs(LANDMARK_KEYS.combo(digit));
 
 // A landmark has to sit on the curve, so an x whose y cannot be determined must not be
 // saved -- neither with a 0 nor with the y of the previous x.
@@ -53,13 +59,22 @@ const EditLandmarkDialog = ({ isOpen, onClose, landmarkData = null }) => {
   const appearanceSelectOpenedRef = useRef(false); // the dropdown was actually opened
 
   // x is the text in the field; y follows it and is null where it cannot be determined
-  const [draft, setDraft] = useState({ label: "", x: "", y: null, appearance: "triangle" });
+  const [draft, setDraft] = useState({ label: "", x: "", y: null, appearance: "triangle", shortcut: "" });
   // Errors show for a field once it was left or a save was tried, not while typing
   const [touched, setTouched] = useState({});
   const [generalError, setGeneralError] = useState(null);
 
   const isNewLandmark = Boolean(landmarkData?.backupFunctionDefinitions);
-  const shortcut = landmarkData?.shortcut || landmarkData?.landmark?.shortcut;
+
+  // Digits not taken by another landmark of this function, read on every render.
+  // The current one stays in the list, and so does "None" for a landmark without one.
+  const takenShortcuts = new Set(
+    (functionDefinitions?.[landmarkData?.functionIndex]?.landmarks || [])
+      .filter((_, index) => index !== landmarkData?.landmarkIndex)
+      .map((landmark) => landmark.shortcut)
+  );
+  const shortcutOptions = LANDMARK_KEYS.digits.filter((digit) => !takenShortcuts.has(digit));
+  if (draft.shortcut && !shortcutOptions.includes(draft.shortcut)) shortcutOptions.unshift(draft.shortcut);
 
   /**
    * The y of the function at this x, or `null` when it cannot be determined.
@@ -102,6 +117,7 @@ const EditLandmarkDialog = ({ isOpen, onClose, landmarkData = null }) => {
       x: String(landmark.x),
       y: landmark.y,
       appearance: landmark.shape || "triangle",
+      shortcut: landmark.shortcut || "",
     });
     setTouched({});
     setGeneralError(null);
@@ -189,7 +205,9 @@ const EditLandmarkDialog = ({ isOpen, onClose, landmarkData = null }) => {
       x: parseX(draft.x),
       y: draft.y,
       shape: draft.appearance,
-      earcon: `landmark_${draft.appearance}`
+      earcon: `landmark_${draft.appearance}`,
+      // Without a key, the field is left out: an empty one would clash with other empty ones
+      ...(draft.shortcut ? { shortcut: draft.shortcut } : {}),
     };
 
     const result = updateLandmarkWithValidation(functionDefinitions, functionIndex, landmarkIndex, updates);
@@ -203,11 +221,12 @@ const EditLandmarkDialog = ({ isOpen, onClose, landmarkData = null }) => {
     functionDefinitionsBackup.current = null;
 
     if (isNewLandmark) {
-      notify(`Landmark added${shortcut ? ` (Ctrl+${shortcut})` : ''}`, 2000);
+      notify(`Landmark added${draft.shortcut ? ` (${shortcutText(draft.shortcut)})` : ''}`, 2000);
     } else if (
       updates.label !== (landmark.label || "")
       || updates.x !== landmark.x
       || updates.shape !== (landmark.shape || "triangle")
+      || draft.shortcut !== (landmark.shortcut || "")
     ) {
       notify("Landmark updated", 1500);
     }
@@ -293,11 +312,6 @@ const EditLandmarkDialog = ({ isOpen, onClose, landmarkData = null }) => {
               <Description className="text-descriptions">
                 The y coordinate is calculated from x and the function. Press Enter to save, Escape to cancel, Delete outside the text fields to delete the landmark.
               </Description>
-              {shortcut && (
-                <div className="mt-2 text-sm text-txt-subtitle">
-                  Shortcut: Ctrl+{shortcut}
-                </div>
-              )}
             </div>
 
             {/* Live region for status announcements */}
@@ -418,6 +432,36 @@ const EditLandmarkDialog = ({ isOpen, onClose, landmarkData = null }) => {
                     <option value="triangle" className="bg-background text-txt">Triangle</option>
                     <option value="square" className="bg-background text-txt">Square</option>
                     <option value="diamond" className="bg-background text-txt">Diamond</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Shortcut */}
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pb-2">
+                <div className="flex-1 min-w-48">
+                  <label htmlFor="landmark-shortcut" className="block text-sm font-semibold text-titles mb-1">
+                    Shortcut
+                  </label>
+                  <p id="landmark-shortcut-hint" className="text-xs text-descriptions">
+                    Can be used to jump to this landmark. Only keys not used by another landmark are listed.
+                  </p>
+                </div>
+                <div className="text-input-outer pr-1.5 min-w-32">
+                  <select
+                    id="landmark-shortcut"
+                    value={draft.shortcut}
+                    onChange={(e) => setDraft((prev) => ({ ...prev, shortcut: e.target.value }))}
+                    className="grow text-input-inner"
+                    aria-describedby="landmark-shortcut-hint"
+                  >
+                    {!draft.shortcut && (
+                      <option value="" className="bg-background text-txt">None</option>
+                    )}
+                    {shortcutOptions.map((digit) => (
+                      <option key={digit} value={digit} className="bg-background text-txt">
+                        {shortcutText(digit)}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
