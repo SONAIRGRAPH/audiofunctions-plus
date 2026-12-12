@@ -84,7 +84,7 @@ function createEndPoints(func,board,pointSize){
                 if (("name" in ineq.args[1]) && (ineq.args[1].name == "x")){ // we have a op x, with op in {<=, >=, ==}
                     v=ineq.args[0].evaluate(); // v is the value of a in a op x
                     fv=fn.evaluate({x:v});
-                    if (isFinite(fv)){
+                    if (isFinite(fv)){ // we only create the endpoint if the function has a finite value at that point
                       console.log("Creating closed endpoint at x=", v, " with y=", fv);
                       p=board.create("point", [v,fv], {cssClass: 'endpoint-closed', fixed:true, highlight:false, withLabel:false, size: pointSize});
                       endpoints.push(p);
@@ -132,8 +132,8 @@ function createEndPoints(func,board,pointSize){
                         type: "unequal"
                       });
                     }
-                    
-                    if (isFinite(fv)){
+                    // we do not create an open endpoint if there is another already created at the same coordinates
+                    if (isFinite(fv) && !(endpoints.some(endpoint => endpoint.X() === v && endpoint.Y() === fv))){
                       console.log("Creating open endpoint at x=", v, " with y=", fv);
                       p=board.create("point", [v,fv], {cssClass: 'endpoint-open', fixed:true, highlight:false, withLabel:false, size: pointSize});
                       endpoints.push(p);
@@ -152,7 +152,7 @@ function createEndPoints(func,board,pointSize){
                         type: "unequal"
                       });
                     }
-                    if (isFinite(fv)){
+                    if (isFinite(fv) && !(endpoints.some(endpoint => endpoint.X() === v && endpoint.Y() === fv))){
                       console.log("Creating open endpoint at x=", v, " with y=", fv);
                       p=board.create("point", [v,fv], {cssClass: 'endpoint-open', fixed:true, highlight:false, withLabel:false, size: pointSize});
                       endpoints.push(p);
@@ -166,7 +166,7 @@ function createEndPoints(func,board,pointSize){
             // we should check here that conditionals are in the form smaller, smallerEq
             if (ineq.conditionals[0]=="smaller"){ // this is a smaller so we fill in white, since it is an strict inequality
               fv=fn.evaluate({x:a});
-              if (isFinite(fv)){
+              if (isFinite(fv) && !(endpoints.some(endpoint => endpoint.X() === a && endpoint.Y() === fv))){
                 console.log("Creating open endpoint at x=", a, " with y=", fv);
                 p=board.create("point", [a,fv], {cssClass: 'endpoint-open', fixed:true, highlight:false, withLabel:false, size: pointSize});
                 endpoints.push(p);
@@ -181,7 +181,7 @@ function createEndPoints(func,board,pointSize){
             }
             if (ineq.conditionals[1]=="smaller"){ // this is a smaller so we fill in white, since it is an strict inequality
               fv=fn.evaluate({x:b});  
-              if (isFinite(fv)){
+              if (isFinite(fv) && !(endpoints.some(endpoint => endpoint.X() === b && endpoint.Y() === fv))){
                 console.log("Creating open endpoint at x=", b, " with y=", fv);
                 p=board.create("point", [b,fv], {cssClass: 'endpoint-open', fixed:true, highlight:false, withLabel:false, size: pointSize});
                 endpoints.push(p);
