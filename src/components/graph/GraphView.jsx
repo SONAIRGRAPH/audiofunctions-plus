@@ -67,7 +67,7 @@ function createEndPoints(func,board,pointSize){
         return [[],[]];
     }
     const l = parsed.items; //list of items, each item is a pair [expr,ineq]
-    let ineq,v,a,b,p,i,fn;
+    let ineq,v,a,b,p,i,fn,fv;
     const endpoints = []; // the endpoints of the intervals
     for (i=0;i< l.length;i++){
         ineq = transformAssingnments(l[i].items[1]); // the inequality or equality of ith item, we change assignments to equalities
@@ -83,21 +83,29 @@ function createEndPoints(func,board,pointSize){
             if (ineq.op == "<=" || ineq.op ==">=" || ineq.op =="=="){ //one of the arguments is the variable "x"
                 if (("name" in ineq.args[1]) && (ineq.args[1].name == "x")){ // we have a op x, with op in {<=, >=, ==}
                     v=ineq.args[0].evaluate(); // v is the value of a in a op x
-                    p=board.create("point", [v,fn.evaluate({x:v})], {cssClass: 'endpoint-closed', fixed:true, highlight:false, withLabel:false, size: pointSize});
-                    endpoints.push(p);
+                    fv=fn.evaluate({x:v});
+                    if (isFinite(fv)){ // we only create the endpoint if the function has a finite value at that point
+                      console.log("Creating closed endpoint at x=", v, " with y=", fv);
+                      p=board.create("point", [v,fv], {cssClass: 'endpoint-closed', fixed:true, highlight:false, withLabel:false, size: pointSize});
+                      endpoints.push(p);
+                    }
                     if (ineq.op == "=="){ // if we have an equality, we add the x coordinate to the list of x-coordinates of isolated points
                         // console.log("Adding isolated point at x=", v);
                         func.pointOfInterests.push({
                             x: v,
-                            y: fn.evaluate({x:v}),
+                            y: fv,
                             type: "isolated"
                         });
                         // console.log("Function ", func);
                       }
                 }else{ // we have x op a, with op in {<=, >=, ==}
                     v=ineq.args[1].evaluate(); // v is the value of a in x op a
-                    p=board.create("point", [v,fn.evaluate({x:v})], {cssClass: 'isolated-point', fixed:true, highlight:false, withLabel:false, size: pointSize});
-                    endpoints.push(p);
+                    fv=fn.evaluate({x:v});
+                    if (isFinite(fv)){
+                      console.log("Creating closed endpoint at x=", v, " with y=", fv);
+                      p=board.create("point", [v,fv], {cssClass: 'endpoint-closed', fixed:true, highlight:false, withLabel:false, size: pointSize});
+                      endpoints.push(p);
+                    }
                     if (ineq.op == "=="){ // if we have an equality, we add the x coordinate to the list of x-coordinates of isolated points
                         // console.log("Adding isolated point at x=", v);
                         func.pointOfInterests.push({
@@ -112,7 +120,7 @@ function createEndPoints(func,board,pointSize){
             if (ineq.op == "<" || ineq.op ==">" || ineq.op=="!="){ // this we fill in white, since it is an strict inequality
                 if (("name" in ineq.args[1]) && (ineq.args[1].name == "x")){ // we have a op x, with op in {<,>}
                     v=ineq.args[0].evaluate(); // v is the value of a in a op x
-                    let fv = fn.evaluate({x:v});
+                    fv = fn.evaluate({x:v});
                     if (ineq.op == "!="){
                       if (isNaN(fv)){// the point is not defined here, we try the mean of the values at the left and right of v
                         fv=(fn.evaluate({x:v-0.0000001})+fn.evaluate({x:v+0.0000001})/2);
@@ -124,8 +132,12 @@ function createEndPoints(func,board,pointSize){
                         type: "unequal"
                       });
                     }
-                    p=board.create("point", [v,fv], {cssClass: 'endpoint-open', fixed:true, highlight:false, withLabel:false, size: pointSize});
-                    endpoints.push(p);
+                    // we do not create an open endpoint if there is another already created at the same coordinates
+                    if (isFinite(fv) && !(endpoints.some(endpoint => endpoint.X() === v && endpoint.Y() === fv))){
+                      console.log("Creating open endpoint at x=", v, " with y=", fv);
+                      p=board.create("point", [v,fv], {cssClass: 'endpoint-open', fixed:true, highlight:false, withLabel:false, size: pointSize});
+                      endpoints.push(p);
+                    }
                 }else{ // we have x op a, with op in {<, >}
                     v=ineq.args[1].evaluate(); // v is the value of a in x op a
                     let fv = fn.evaluate({x:v});
@@ -140,8 +152,11 @@ function createEndPoints(func,board,pointSize){
                         type: "unequal"
                       });
                     }
-                    p=board.create("point", [v,fv], {cssClass: 'endpoint-open', fixed:true, highlight:false, withLabel:false, size: pointSize});
-                    endpoints.push(p);
+                    if (isFinite(fv) && !(endpoints.some(endpoint => endpoint.X() === v && endpoint.Y() === fv))){
+                      console.log("Creating open endpoint at x=", v, " with y=", fv);
+                      p=board.create("point", [v,fv], {cssClass: 'endpoint-open', fixed:true, highlight:false, withLabel:false, size: pointSize});
+                      endpoints.push(p);
+                    }
                 }
             }
         }else{ // now we have a an inequality of the form a<=x<=b, a<x<=b, a<=x<b or a<x<b
@@ -150,18 +165,34 @@ function createEndPoints(func,board,pointSize){
             b=ineq.params[2].evaluate(); // the value of b in a op x op b
             // we should check here that conditionals are in the form smaller, smallerEq
             if (ineq.conditionals[0]=="smaller"){ // this is a smaller so we fill in white, since it is an strict inequality
-                p=board.create("point", [a,fn.evaluate({x:a})], {cssClass: 'endpoint-open', fixed:true, highlight:false, withLabel:false, size: pointSize});
+              fv=fn.evaluate({x:a});
+              if (isFinite(fv) && !(endpoints.some(endpoint => endpoint.X() === a && endpoint.Y() === fv))){
+                console.log("Creating open endpoint at x=", a, " with y=", fv);
+                p=board.create("point", [a,fv], {cssClass: 'endpoint-open', fixed:true, highlight:false, withLabel:false, size: pointSize});
                 endpoints.push(p);
+              }
             }else{  // this is a smallerEq so we fill in blue
-                p=board.create("point", [a,fn.evaluate({x:a})], {cssClass: 'endpoint-closed', fixed:true, highlight:false, withLabel:false, size: pointSize});
+              fv=fn.evaluate({x:a});
+              if (isFinite(fv)){  
+                console.log("Creating closed endpoint at x=", a, " with y=", fv);
+                p=board.create("point", [a,fv], {cssClass: 'endpoint-closed', fixed:true, highlight:false, withLabel:false, size: pointSize});
                 endpoints.push(p);
+              }
             }
             if (ineq.conditionals[1]=="smaller"){ // this is a smaller so we fill in white, since it is an strict inequality
-                p=board.create("point", [b,fn.evaluate({x:b})], {cssClass: 'endpoint-open', fixed:true, highlight:false, withLabel:false, size: pointSize});
+              fv=fn.evaluate({x:b});  
+              if (isFinite(fv) && !(endpoints.some(endpoint => endpoint.X() === b && endpoint.Y() === fv))){
+                console.log("Creating open endpoint at x=", b, " with y=", fv);
+                p=board.create("point", [b,fv], {cssClass: 'endpoint-open', fixed:true, highlight:false, withLabel:false, size: pointSize});
                 endpoints.push(p);
+              }
             }else{ // this is a smallerEq so we fill in blue
-                p=board.create("point", [b,fn.evaluate({x:b})], {cssClass: 'endpoint-closed', fixed:true, highlight:false, withLabel:false, size: pointSize});
+              fv=fn.evaluate({x:b});
+              if (isFinite(fv)){
+                console.log("Creating closed endpoint at x=", b, " with y=", fv);
+                p=board.create("point", [b,fv], {cssClass: 'endpoint-closed', fixed:true, highlight:false, withLabel:false, size: pointSize});
                 endpoints.push(p);
+              }
             }
         }
     }
@@ -339,7 +370,7 @@ const GraphView = () => {
     const board = JXG.JSXGraph.initBoard("jxgbox", {
       boundingbox: [graphBounds.xMin, graphBounds.yMax, graphBounds.xMax, graphBounds.yMin],
       grid: {
-        cssClass: "grid",
+        cssClass: "graph-grid",
         majorStep: stepSize
         // gridX: stepSize, // grid spacing for the x axis
         // gridY: stepSize, // grid spacing for the y axis
@@ -1212,6 +1243,12 @@ const GraphView = () => {
       }}
       onPointerDown={() => {
         ensureToneStarted();
+        // JSXGraph cancels pointerdown on the board, so a click would not move focus
+        // here: keyboard input stayed with the last clicked button (e.g. Space muted
+        // sound instead of playing). Focus explicitly so chart keys work again.
+        if (document.activeElement !== wrapperRef.current) {
+          wrapperRef.current?.focus({ preventScroll: true });
+        }
       }}
       onBlur={(e) => {
         e.target.style.borderColor = 'transparent';

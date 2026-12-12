@@ -184,6 +184,10 @@ export function isAssignment(txt){
     return parsed.type == "AssignmentNode" || parsed.type == "FunctionAssignmentNode";
 }
 
+/** "x^2" -> "f(x) = x^2"; a definition that already assigns stays as it is. */
+export const withAssignment = (expression) =>
+    isAssignment(expression) ? expression : "f(x) = " + expression;
+
 // returns the expression of an assignment, for instance, y=x^2+1 returns x^2+1
 // if the input is not an assignment, returns the input string
 function getAssignmentExpression(txt){
