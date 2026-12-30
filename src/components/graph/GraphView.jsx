@@ -5,6 +5,7 @@ import { create, all, forEach } from 'mathjs'
 import { checkMathSpell, transformAssingnments, transformMathConstants, functionDefPiecewiseToString } from "../../utils/parse";
 import { getActiveFunctions, getLandmarksN, getFunctionInstrumentN } from "../../utils/graphObjectOperations";
 import { clampX, boundaryWindows } from "../../utils/boundaryGeometry";
+import { movementDirection, snapToNearestPoi, snapWindow } from "../../utils/snapGeometry";
 import { ensureToneStarted } from "../../utils/toneAudio";
 import { useAnnouncement } from '../../context/AnnouncementContext';
 import { useInstruments } from "../../context/InstrumentsContext";
@@ -197,12 +198,12 @@ const GraphView = () => {
   const { announce } = useAnnouncement();
   const { getInstrumentByName } = useInstruments();
   let endpoints = [];
-  let snapaccuracy;
   const graphObjectsRef = useRef(new Map()); // Store graph objects for each function
   const cursorsRef = useRef(new Map()); // Store cursors for each function
   const landmarkObjectsRef = useRef(new Map()); //Store landmark objects for each function
   const parsedExpressionsRef = useRef(new Map()); // Store parsed expressions
   const lastCursorPositionRef = useRef(null); // Store the last known cursor position
+  const lastRequestedXRef = useRef(null); // Last unsnapped x requested by exploration
   const pendingStateUpdateRef = useRef(null); // Store pending state update
   const currentTimerRef = useRef(null); // Store the current timer ID
   const preservedCursorPositionsRef = useRef(new Map()); // Store cursor positions to preserve during function updates
@@ -339,7 +340,7 @@ const GraphView = () => {
     const board = JXG.JSXGraph.initBoard("jxgbox", {
       boundingbox: [graphBounds.xMin, graphBounds.yMax, graphBounds.xMax, graphBounds.yMin],
       grid: {
-        cssClass: "grid",
+        cssClass: "graph-grid",
         majorStep: stepSize
         // gridX: stepSize, // grid spacing for the x axis
         // gridY: stepSize, // grid spacing for the y axis
@@ -400,7 +401,6 @@ const GraphView = () => {
     handlersRef.current = { preventClickHandler };
 
     boardRef.current = board;
-    snapaccuracy = 3/board.unitX;
 
     // Get active functions
     const activeFunctions = getActiveFunctions(functionDefinitions);
@@ -638,17 +638,16 @@ const GraphView = () => {
       }
 
       // Retrieve points of interest for snapping
-      let l = [];
+      const poiXs = [];
       activeFunctions.forEach(func => {
-        func.pointOfInterests.forEach((point) =>{
-          //console.log("New x of interest:", point.x);
-          l.push(point.x);
+        func.pointOfInterests.forEach((point) => {
+          poiXs.push(point.x);
         });
-        //console.log("Points of interest: (x-coordinates)  ", l.toString());
       });
 
-      const sl = l.filter(e => Math.abs(e-x) < snapaccuracy);
-      const requestedX = sl.length > 0 ? sl[0] : x;
+      const direction = movementDirection(lastRequestedXRef.current, x);
+      lastRequestedXRef.current = x;
+      const requestedX = snapToNearestPoi(x, poiXs, snapWindow(graphBounds), direction);
 
       // Keep the cursor inside the chart. `blockedEdge` records which border the
       // caller tried to cross, so the sonification can react to the attempt itself
@@ -1212,6 +1211,12 @@ const GraphView = () => {
       }}
       onPointerDown={() => {
         ensureToneStarted();
+        // JSXGraph cancels pointerdown on the board, so a click would not move focus
+        // here: keyboard input stayed with the last clicked button (e.g. Space muted
+        // sound instead of playing). Focus explicitly so chart keys work again.
+        if (document.activeElement !== wrapperRef.current) {
+          wrapperRef.current?.focus({ preventScroll: true });
+        }
       }}
       onBlur={(e) => {
         e.target.style.borderColor = 'transparent';

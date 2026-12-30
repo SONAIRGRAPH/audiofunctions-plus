@@ -410,6 +410,10 @@ export function useCommands() {
           if (graphSettings?.restrictionMode !== "full-restriction") openDialog("edit-function");
         },
     'movement-adjustments': () => openDialog("movement-adjustments"),
+    'go-to-x': () => openDialog("go-to-x"),
+    'quick-add-function': () => {
+      if (!graphSettings?.restrictionMode || graphSettings.restrictionMode === "none") openDialog("quick-add-function");
+    },
     'help': () => openDialog("welcome"),
 
     // Parameterised — bound per digit, see NUMBERED_HOTKEYS.

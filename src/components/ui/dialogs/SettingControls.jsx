@@ -1,10 +1,12 @@
 import React from "react";
 import { Check, Play, Volume2, VolumeX } from "lucide-react";
 import { RELATIVE_RANGE, gainAt, positionOf } from "../../../audio/fader";
+import { THEME_FAMILIES, STANDALONE_THEMES, themeFamilyOf } from "../../../utils/theme";
+import { optionsOf } from "./appearanceAxes";
 
 /**
- * Building blocks shared by the settings dialogs (appearance, audio mixer),
- * so both look and behave the same. Styles live in styles/components.css.
+ * Building blocks shared by the settings dialogs (appearance, audio mixer)
+ * and the welcome dialog, so they look and behave the same. Styles live in styles/components.css.
  */
 
 /**
@@ -146,6 +148,164 @@ export const VolumeControl = ({
         />
         <span className="volume-value" aria-hidden="true">{percent}%</span>
       </div>
+    </div>
+  );
+};
+
+/**
+ * The color palettes as radio cards: one per theme family, in the given
+ * light/dark mode, then the standalone themes. One radio group across both.
+ *
+ * @param {object} props
+ * @param {string} props.name     radio group name, also the id prefix
+ * @param {string} props.palette  the selected theme id
+ * @param {'system'|'light'|'dark'} props.mode
+ * @param {(family: object) => void} props.onFamily
+ * @param {(theme: object) => void} props.onStandalone
+ * @param {boolean} [props.compact]  standalone themes in the same grid, without their own heading
+ */
+export const PalettePicker = ({ name, palette, mode, onFamily, onStandalone, compact = false }) => {
+  const current = themeFamilyOf(palette);
+  const standaloneCards = STANDALONE_THEMES.map((theme) => (
+    <PaletteCard
+      key={theme.id}
+      name={name}
+      value={theme.id}
+      label={theme.shortLabel}
+      icon={theme.icon}
+      previewIds={[theme.id]}
+      checked={palette === theme.id}
+      onChange={() => onStandalone(theme)}
+    />
+  ));
+  return (
+    <>
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2">
+        {THEME_FAMILIES.map((family) => (
+          <PaletteCard
+            key={family.id}
+            name={name}
+            value={family.id}
+            label={family.label}
+            icon={family.icon}
+            previewIds={
+              mode === "system"
+                ? [family.variants.light, family.variants.dark]
+                : [family.variants[mode]]
+            }
+            checked={current?.family.id === family.id}
+            onChange={() => onFamily(family)}
+          />
+        ))}
+        {compact && standaloneCards}
+      </div>
+
+      {!compact && STANDALONE_THEMES.length > 0 && (
+        <>
+          <p className="customize-legend mt-4" id={`${name}-other-label`}>Special palettes</p>
+          <p className="customize-hint">For specific visual needs, without light or dark variant.</p>
+          <div className="grid grid-cols-3 gap-2 mt-2" role="group" aria-labelledby={`${name}-other-label`}>
+            {standaloneCards}
+          </div>
+        </>
+      )}
+    </>
+  );
+};
+
+/**
+ * A palette (theme family or standalone theme) as a radio card with small
+ * previews. Each preview carries its own data-theme, so theme.css colors it
+ * with that theme's tokens; a family on "System" shows light and dark.
+ */
+const PaletteCard = ({ name, value, label, icon, previewIds, checked, onChange }) => {
+  const Icon = icon;
+  return (
+    <label className="option-card">
+      <input
+        type="radio"
+        name={name}
+        value={value}
+        checked={checked}
+        onChange={onChange}
+        className="sr-only"
+      />
+      <span className="flex gap-1" aria-hidden="true">
+        {previewIds.map((id) => (
+          <ThemePreview key={id} themeId={id} />
+        ))}
+      </span>
+      <span className="flex items-center gap-2 text-sm">
+        <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+        <span className="flex-1">{label}</span>
+        {checked && <Check className="w-4 h-4 shrink-0" aria-hidden="true" />}
+      </span>
+    </label>
+  );
+};
+
+const ThemePreview = ({ themeId }) => (
+  <span className="theme-preview" data-theme={themeId} aria-hidden="true">
+    <svg viewBox="0 0 80 32" preserveAspectRatio="xMidYMid slice">
+      <path className="theme-preview-grid" d="M0 16 H80 M20 0 V32 M40 0 V32 M60 0 V32" />
+      <path className="theme-preview-curve" d="M0 24 C 16 24, 24 6, 40 8 S 64 26, 80 10" />
+      <circle className="theme-preview-cursor" cx="40" cy="8" r="3.5" />
+    </svg>
+  </span>
+);
+
+/** One axis as a group of segmented radio buttons. */
+export const AxisOptions = ({ axis, value, onChange }) => (
+  <SegmentedOptions
+    name={`appearance-${axis.pref.key}`}
+    legend={axis.label}
+    hint={axis.description}
+    options={optionsOf(axis)}
+    value={value}
+    onChange={onChange}
+  />
+);
+
+/**
+ * One axis as a native dropdown -- the most robust control for screen readers
+ * and keyboards. Same markup as the dropdowns in the other dialogs.
+ */
+export const AxisSelect = ({ axis, value, onChange }) => {
+  const selectId = `appearance-${axis.pref.key}`;
+  const hintId = `${selectId}-hint`;
+  const options = optionsOf(axis);
+  return (
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="flex-1 min-w-48">
+          <label htmlFor={selectId} className="customize-legend">{axis.label}</label>
+          <p className="customize-hint" id={hintId}>{axis.description}</p>
+        </div>
+        <div className="text-input-outer pr-1.5 min-w-52">
+          <select
+            id={selectId}
+            value={value}
+            onChange={(e) => {
+              const option = options.find((o) => o.value === e.target.value);
+              onChange(option.value, option.label);
+            }}
+            className="grow text-input-inner"
+            aria-describedby={hintId}
+          >
+            {options.map((option) => (
+              <option key={option.value} value={option.value} className="bg-background text-txt">
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      {axis.previewFont && (
+        // Decorative: the dropdown already names the font
+        <p className="font-sample" style={{ fontFamily: axis.previewFont(value) }} aria-hidden="true">
+          f(x) = 2x² + 1 · 0O 1lI
+        </p>
+      )}
     </div>
   );
 };

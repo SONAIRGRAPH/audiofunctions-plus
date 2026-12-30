@@ -1,15 +1,15 @@
 /**
  * Step size and playback speed, adjusted in increments that grow with the value.
  *
- * Shared by the movement adjustments dialog and the hotkeys, so the spinner arrows in
- * the dialog and the keyboard move both settings in the same increments.
+ * Shared by the movement adjustments dialog and the hotkeys, so Arrow Up/Down in the
+ * dialog's fields and the hotkeys move both settings in the same increments.
  */
 
 /** The dialog's minimum for a step size -- a zero would stop the cursor entirely. */
-const MIN_STEP_SIZE = 0.01;
+export const MIN_STEP_SIZE = 0.01;
 
 /** Same idea for the speed: at zero nothing plays any more. */
-const MIN_SPEED = 0.1;
+export const MIN_SPEED = 0.1;
 
 /** How far one press moves the step size at its current value. */
 export function stepSizeIncrement(currentValue) {

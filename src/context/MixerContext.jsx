@@ -107,6 +107,7 @@ const MixerContext = createContext(null);
  *   restoreSettingsSnapshot (settings) => void   e.g. Cancel in the mixer dialog
  *   resetToDefaults         () => void   every level back to its built-in level, unmuted, default options
  *   previewChannel          (channelId) => void   short sample of a channel with channel.previewable
+ *   stopPreview             () => void   end a running preview at once (mixer dialog closing)
  *   preparePreviews         () => void   preload the preview samples (call when the mixer opens)
  *   previewingChannelId     channel whose preview is playing, else null
  *   isPreviewing            true while a preview holds the output open
@@ -486,6 +487,7 @@ export const MixerProvider = ({ children }) => {
       restoreSettingsSnapshot,
       resetToDefaults,
       previewChannel,
+      stopPreview: endPreview,
       preparePreviews,
       previewingChannelId: preview?.channelId ?? null,
       isPreviewing: preview !== null,
@@ -514,6 +516,7 @@ export const MixerProvider = ({ children }) => {
       restoreSettingsSnapshot,
       resetToDefaults,
       previewChannel,
+      endPreview,
       preparePreviews,
       preview,
     ]

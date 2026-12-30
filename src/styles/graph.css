@@ -48,7 +48,7 @@ text.JXGtext {
   font-variant-numeric: tabular-nums;
 }
 
-.grid {
+.graph-grid {
   stroke: var(--af-graph-grid);
   stroke-width: var(--af-stroke-grid);
   stroke-opacity: 0.3;
