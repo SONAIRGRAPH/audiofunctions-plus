@@ -5,6 +5,7 @@ import { create, all, forEach } from 'mathjs'
 import { checkMathSpell, transformAssingnments, transformMathConstants, functionDefPiecewiseToString } from "../../utils/parse";
 import { getActiveFunctions, getLandmarksN, getFunctionInstrumentN } from "../../utils/graphObjectOperations";
 import { clampX, boundaryWindows } from "../../utils/boundaryGeometry";
+import { piecewiseBreaks, sampleCurve } from "../../utils/curveSampling";
 import { ensureToneStarted } from "../../utils/toneAudio";
 import { useAnnouncement } from '../../context/AnnouncementContext';
 import { useInstruments } from "../../context/InstrumentsContext";
@@ -579,12 +580,30 @@ const GraphView = () => {
       // an attribute. Without one every curve uses the theme's main curve color
       // (.curve-1 -> --af-curve-1), set through a class so it recolors on a
       // theme switch without rebuilding the board.
-      const graphObject = board.create("functiongraph", [graphFormula], {
+      // The points come from sampleCurve, not from JSXGraph's plotting -- see there.
+      const graphObject = board.create("curve", [[], []], {
         cssClass: func.color ? "curve" : "curve curve-1",
         fixed: true,
         highlight: false,
         ...(func.color ? { strokeColor: func.color } : {}),
       });
+      const curveFormula = typeof graphFormula === "function" ? graphFormula : () => 0;
+      const curveBreaks = !hasError && func.type === "piecewise_function"
+        ? piecewiseBreaks(func.functionDef, text => math.evaluate(text.replaceAll("**", "^").replaceAll("nthroot", "nthRoot").replaceAll("ln", "log")))
+        : [];
+      let sampledView = null;
+      graphObject.updateDataArray = function () {
+        const [xMin, yMax, xMax, yMin] = board.getBoundingBox();
+        const size = { width: board.canvasWidth, height: board.canvasHeight };
+        // Every cursor move updates the board; only a new view needs new points
+        const view = [xMin, xMax, yMin, yMax, size.width, size.height].join();
+        if (view === sampledView) return;
+        sampledView = view;
+        const { xs, ys } = sampleCurve(curveFormula, { xMin, xMax, yMin, yMax }, size, curveBreaks);
+        this.dataX = xs;
+        this.dataY = ys;
+      };
+      graphObject.fullUpdate();
 
       // Create endpoints for piecewise functions
       if (expr !== "0") {
