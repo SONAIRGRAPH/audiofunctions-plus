@@ -36,6 +36,8 @@ export const MIXER_CATALOG = Object.freeze([
   sample("no_y", -25, "No y value", "The function leaves the visible y range."),
   sample("y_exit_top", -22, "Left view (top)", "A step leaves the visible graph through the top edge."),
   sample("y_exit_bottom", -22, "Left view (bottom)", "A step leaves the visible graph through the bottom edge."),
+  sample("y_enter_top", -22, "Entered view (top)", "A step re-enters the visible graph through the top edge."),
+  sample("y_enter_bottom", -22, "Entered view (bottom)", "A step re-enters the visible graph through the bottom edge."),
   sample("y_axis_intersection", -12, "Y-axis crossing", "The cursor crosses x = 0."),
   sample("notification", -15, "Point of interest", "A point of interest while stepping."),
   sample("deny", -15, "Not possible", "A zoom or bounds change is not possible."),

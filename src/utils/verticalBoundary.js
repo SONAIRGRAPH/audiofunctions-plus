@@ -201,9 +201,13 @@ export function findBoundaryCrossings(evaluateY, bounds) {
   return { topXs, bottomXs };
 }
 
+/** Float slack so a recorded crossing a hair beside a grid point still counts. */
+const STEP_CONTAINS_EPS = 1e-9;
+
 /**
  * True when the exploration step from prevX to currX contains boundaryX.
  * Landing on the boundary counts; a stationary frame does not.
+ * A tiny epsilon covers bisection landing just beside a stepwise grid x.
  */
 export function stepContainsX(prevX, currX, boundaryX) {
   if (!Number.isFinite(prevX) || !Number.isFinite(currX) || !Number.isFinite(boundaryX)) {
@@ -212,7 +216,7 @@ export function stepContainsX(prevX, currX, boundaryX) {
   if (prevX === currX) return false;
   const lo = Math.min(prevX, currX);
   const hi = Math.max(prevX, currX);
-  return boundaryX >= lo && boundaryX <= hi;
+  return boundaryX >= lo - STEP_CONTAINS_EPS && boundaryX <= hi + STEP_CONTAINS_EPS;
 }
 
 /**
@@ -243,6 +247,30 @@ export function resolveBoundaryExit({
 }) {
   const result = { top: false, bottom: false };
   if (!bounds || !isVisibleY(prevY, bounds) || isVisibleY(currY, bounds)) {
+    return result;
+  }
+
+  result.top = topXs.some((x) => stepContainsX(prevX, currX, x));
+  result.bottom = bottomXs.some((x) => stepContainsX(prevX, currX, x));
+  return result;
+}
+
+/**
+ * Which re-entry earcons this exploration step should raise for one function.
+ *
+ * @returns {{ top: boolean, bottom: boolean }}
+ */
+export function resolveBoundaryEnter({
+  prevX,
+  currX,
+  prevY,
+  currY,
+  bounds,
+  topXs = [],
+  bottomXs = [],
+}) {
+  const result = { top: false, bottom: false };
+  if (!bounds || isVisibleY(prevY, bounds) || !isVisibleY(currY, bounds)) {
     return result;
   }
 

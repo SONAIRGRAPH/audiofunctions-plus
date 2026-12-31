@@ -675,7 +675,7 @@ const GraphView = () => {
             // make them coarser than the border detection window at close zoom levels.
             // Consumers round for display. y is deliberately left unclamped: leaving
             // the view still raises no_y, and a step that crosses the top or bottom
-            // edge can also raise the matching boundary earcon.
+            // edge can also raise the matching exit or re-entry earcon.
             if (typeof y === 'number' && !isNaN(y) && isFinite(y)) {
               // Show cursor and update position
               cursor.show();

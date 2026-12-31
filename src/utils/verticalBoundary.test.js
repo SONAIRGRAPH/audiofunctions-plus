@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   findBoundaryCrossings,
   isVisibleY,
+  resolveBoundaryEnter,
   resolveBoundaryExit,
   stepContainsX,
 } from "./verticalBoundary";
@@ -89,6 +90,11 @@ describe("stepContainsX", () => {
     expect(stepContainsX(5, 5, 5)).toBe(false);
     expect(stepContainsX(null, 5, 5)).toBe(false);
   });
+
+  it("still counts a recorded crossing that sits a float hair before the step start", () => {
+    expect(stepContainsX(9, 9.25, 8.999999999999773)).toBe(true);
+    expect(stepContainsX(9.25, 9, 8.999999999999773)).toBe(true);
+  });
 });
 
 describe("resolveBoundaryExit", () => {
@@ -118,6 +124,20 @@ describe("resolveBoundaryExit", () => {
         bottomXs: [-10],
       })
     ).toEqual({ top: false, bottom: true });
+  });
+
+  it("fires on the stepwise grid step that leaves y = yMax when the recorded x is a float hair below that grid point", () => {
+    expect(
+      resolveBoundaryExit({
+        prevX: 9,
+        currX: 9.25,
+        prevY: 10,
+        currY: 10.25,
+        bounds,
+        topXs: [8.999999999999773],
+        bottomXs: [-10],
+      })
+    ).toEqual({ top: true, bottom: false });
   });
 
   it("does not fire when the step jumps to invisibility without containing a border x", () => {
@@ -165,5 +185,103 @@ describe("resolveBoundaryExit", () => {
     expect(isVisibleY(-10, bounds)).toBe(true);
     expect(isVisibleY(10.0001, bounds)).toBe(false);
     expect(isVisibleY(null, bounds)).toBe(false);
+  });
+});
+
+describe("resolveBoundaryEnter", () => {
+  const bounds = { xMin: -10, xMax: 10, yMin: -10, yMax: 10 };
+
+  it("plays the matching edge when an invisible step ends with a visible y and contains the border x", () => {
+    expect(
+      resolveBoundaryEnter({
+        prevX: 10.1,
+        currX: 9.8,
+        prevY: 10.1,
+        currY: 9.8,
+        bounds,
+        topXs: [10],
+        bottomXs: [-10],
+      })
+    ).toEqual({ top: true, bottom: false });
+
+    expect(
+      resolveBoundaryEnter({
+        prevX: -10.1,
+        currX: -9.8,
+        prevY: -10.1,
+        currY: -9.8,
+        bounds,
+        topXs: [10],
+        bottomXs: [-10],
+      })
+    ).toEqual({ top: false, bottom: true });
+  });
+
+  it("also fires when the previous y was undefined and the step contains the border x", () => {
+    expect(
+      resolveBoundaryEnter({
+        prevX: 10.1,
+        currX: 9.8,
+        prevY: null,
+        currY: 9.8,
+        bounds,
+        topXs: [10],
+        bottomXs: [-10],
+      })
+    ).toEqual({ top: true, bottom: false });
+  });
+
+  it("fires on the stepwise grid step that returns to y = yMax when the recorded x is a float hair below that grid point", () => {
+    expect(
+      resolveBoundaryEnter({
+        prevX: 9.25,
+        currX: 9,
+        prevY: 10.25,
+        currY: 10,
+        bounds,
+        topXs: [8.999999999999773],
+        bottomXs: [-10],
+      })
+    ).toEqual({ top: true, bottom: false });
+  });
+
+  it("does not fire when the step becomes visible without containing a border x", () => {
+    expect(
+      resolveBoundaryEnter({
+        prevX: 0,
+        currX: 0.25,
+        prevY: null,
+        currY: 0.25,
+        bounds,
+        topXs: [10],
+        bottomXs: [-10],
+      })
+    ).toEqual({ top: false, bottom: false });
+  });
+
+  it("does not fire when the step stays invisible or starts already visible", () => {
+    expect(
+      resolveBoundaryEnter({
+        prevX: 10.1,
+        currX: 10.3,
+        prevY: 10.1,
+        currY: 10.3,
+        bounds,
+        topXs: [10],
+        bottomXs: [-10],
+      })
+    ).toEqual({ top: false, bottom: false });
+
+    expect(
+      resolveBoundaryEnter({
+        prevX: 9.5,
+        currX: 9.8,
+        prevY: 9.5,
+        currY: 9.8,
+        bounds,
+        topXs: [10],
+        bottomXs: [-10],
+      })
+    ).toEqual({ top: false, bottom: false });
   });
 });

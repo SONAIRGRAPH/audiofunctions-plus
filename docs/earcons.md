@@ -53,6 +53,18 @@ Plays when an exploration step starts on a visible function value, ends with no 
 </audio>
 Plays when an exploration step starts on a visible function value, ends with no visible y, and the step crosses an x where the function meets the bottom edge of the current chart.
 
+**Entered View (Top)**
+<audio controls style="display: block; margin: auto;">
+  <source src="earcons/y_enter_top.mp3" type="audio/mpeg"/>
+</audio>
+Plays when an exploration step starts with no visible y, ends on a visible function value, and the step crosses an x where the function meets the top edge of the current chart.
+
+**Entered View (Bottom)**
+<audio controls style="display: block; margin: auto;">
+  <source src="earcons/y_enter_bottom.mp3" type="audio/mpeg"/>
+</audio>
+Plays when an exploration step starts with no visible y, ends on a visible function value, and the step crosses an x where the function meets the bottom edge of the current chart.
+
 ## Landmark Sounds
 
 **Triangle Landmark**

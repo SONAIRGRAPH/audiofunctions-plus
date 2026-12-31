@@ -139,6 +139,8 @@ Groups always exist from app start. Build three group faders first; add a channe
 - `sample:no_y` — function leaves visible y range
 - `sample:y_exit_top` — a step leaves the visible graph through the top edge
 - `sample:y_exit_bottom` — a step leaves the visible graph through the bottom edge
+- `sample:y_enter_top` — a step re-enters the visible graph through the top edge
+- `sample:y_enter_bottom` — a step re-enters the visible graph through the bottom edge
 - `sample:y_axis_intersection` — crossing x = 0
 - `sample:notification` — point of interest while stepping
 - `sample:deny` — invalid zoom/bounds
@@ -435,6 +437,8 @@ const SAMPLE_LABELS = {
   no_y: "No Y value",
   y_exit_top: "Left view (top)",
   y_exit_bottom: "Left view (bottom)",
+  y_enter_top: "Entered view (top)",
+  y_enter_bottom: "Entered view (bottom)",
   y_axis_intersection: "Y-axis intersection",
   notification: "Notification",
   deny: "Denied",

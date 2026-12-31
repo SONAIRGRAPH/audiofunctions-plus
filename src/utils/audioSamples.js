@@ -205,6 +205,8 @@ class AudioSampleManager {
       'no_y': 'no_y.mp3',
       'y_exit_top': 'y_exit_top.mp3',
       'y_exit_bottom': 'y_exit_bottom.mp3',
+      'y_enter_top': 'y_enter_top.mp3',
+      'y_enter_bottom': 'y_enter_bottom.mp3',
       'y_axis_intersection': 'y-axis-intersection.wav',
       'deny': 'deny.wav',
       'notification': 'notification.mp3',

@@ -16,7 +16,7 @@ import {
 import audioSampleManager from "../../utils/audioSamples";
 import landmarkEarconManager from "../../utils/landmarkEarcons";
 import { horizontalEdge, resolveBorderEvent } from "../../utils/boundaryGeometry";
-import { resolveBoundaryExit } from "../../utils/verticalBoundary";
+import { resolveBoundaryEnter, resolveBoundaryExit } from "../../utils/verticalBoundary";
 import { landmarkWindows, resolveLandmarkHit, LANDMARK_COOLDOWN_MS } from "../../utils/landmarkGeometry";
 import mixerBus, { MIXER_GROUPS, MIXER_CHANNELS } from "../../audio/mixerBus";
 import { builtInLevelDb } from "../../audio/mixerCatalog";
@@ -973,15 +973,17 @@ const GraphSonification = () => {
   };
 
   /**
-   * Play the top or bottom earcon when a step starts on a visible y, ends with
-   * no visible y, and the x-interval contains a point where the function meets
-   * that edge of the current view. no_y is still handled separately.
+   * Play the top or bottom earcon when a step leaves or re-enters the visible
+   * graph through an x where the function meets that edge of the current view.
+   * Exit and re-entry use different samples. no_y is still handled separately.
    */
   const checkVerticalBoundaryExits = (coords) => {
     if (!coords || coords.length === 0) return;
 
-    let playTop = false;
-    let playBottom = false;
+    let playExitTop = false;
+    let playExitBottom = false;
+    let playEnterTop = false;
+    let playEnterBottom = false;
     const panX = parseFloat(coords[0].x);
 
     coords.forEach((coord) => {
@@ -992,7 +994,7 @@ const GraphSonification = () => {
       const crossings = verticalBoundaryXs?.[functionId] ?? { topXs: [], bottomXs: [] };
 
       if (previous) {
-        const exit = resolveBoundaryExit({
+        const step = {
           prevX: previous.x,
           currX: x,
           prevY: previous.y,
@@ -1000,17 +1002,23 @@ const GraphSonification = () => {
           bounds: graphBounds,
           topXs: crossings.topXs,
           bottomXs: crossings.bottomXs,
-        });
-        if (exit.top) playTop = true;
-        if (exit.bottom) playBottom = true;
+        };
+        const exit = resolveBoundaryExit(step);
+        const enter = resolveBoundaryEnter(step);
+        if (exit.top) playExitTop = true;
+        if (exit.bottom) playExitBottom = true;
+        if (enter.top) playEnterTop = true;
+        if (enter.bottom) playEnterBottom = true;
       }
 
       prevCursorCoordsRef.current.set(functionId, { x, y });
     });
 
     const pan = calculatePan(panX);
-    if (playTop) playAudioSample("y_exit_top", { pan });
-    if (playBottom) playAudioSample("y_exit_bottom", { pan });
+    if (playExitTop) playAudioSample("y_exit_top", { pan });
+    if (playExitBottom) playAudioSample("y_exit_bottom", { pan });
+    if (playEnterTop) playAudioSample("y_enter_top", { pan });
+    if (playEnterBottom) playAudioSample("y_enter_bottom", { pan });
   };
 
   const checkYAxisIntersectionEvents = (functionId, coords) => {
