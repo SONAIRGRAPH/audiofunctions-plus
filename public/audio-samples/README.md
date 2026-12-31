@@ -64,11 +64,12 @@ triggerSampleEvent("chart_border");
 The system automatically detects and plays audio samples for these events:
 
 ### Chart Boundary Events
-- **`chart_border.mp3`** - Plays when the cursor reaches or attempts to move beyond any of the four chart boundaries (left, right, top, bottom)
-- Continues to play when user presses keys that would move beyond boundaries
+- **`chart_border.mp3`** - Plays when the cursor reaches or attempts to move beyond the left or right edge of the chart
+- Continues to play when user presses keys that would move beyond those edges
 - Does not trigger when moving back inside the chart area from outside
-- Has a 200ms cooldown per boundary for responsive feedback
-- Each boundary (left, right, top, bottom) is tracked independently
+- **`y_exit_top.mp3`** / **`y_exit_bottom.mp3`** - Play when an exploration step leaves a visible function value by crossing the top or bottom edge of the current view
+- **`y_enter_top.mp3`** / **`y_enter_bottom.mp3`** - Play when an exploration step re-enters a visible function value by crossing the top or bottom edge of the current view
+- Top and bottom, and exit versus re-entry, use different sounds; `no_y.mp3` still reports that y is no longer visible
 
 ### Y-Axis Intersection Events  
 - **`y-axis-intersection.wav`** - Plays when the cursor reaches or crosses the y-axis (x=0)

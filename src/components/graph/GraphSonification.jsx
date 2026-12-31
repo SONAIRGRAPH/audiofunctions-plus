@@ -16,6 +16,7 @@ import {
 import audioSampleManager from "../../utils/audioSamples";
 import landmarkEarconManager from "../../utils/landmarkEarcons";
 import { horizontalEdge, resolveBorderEvent } from "../../utils/boundaryGeometry";
+import { resolveBoundaryEnter, resolveBoundaryExit } from "../../utils/verticalBoundary";
 import { landmarkWindows, resolveLandmarkHit, LANDMARK_COOLDOWN_MS } from "../../utils/landmarkGeometry";
 import mixerBus, { MIXER_GROUPS, MIXER_CHANNELS } from "../../audio/mixerBus";
 import { builtInLevelDb } from "../../audio/mixerCatalog";
@@ -24,6 +25,7 @@ const GraphSonification = () => {
   const {
     cursorCoords,
     graphBounds,
+    verticalBoundaryXs,
     functionDefinitions,
     stepSize, // <-- get stepSize from context
     PlayFunction, // <-- get PlayFunction to detect exploration mode
@@ -34,7 +36,7 @@ const GraphSonification = () => {
   const { isOutputOpen, isIdleFading, isPreviewing, AUDIO_IDLE_FADE_DURATION_MS, clarinetOctave } = useMixer();
 
   // Refs to track previous states for event detection
-  const prevCursorCoordsRef = useRef(new Map()); // Track previous cursor positions
+  const prevCursorCoordsRef = useRef(new Map()); // Previous x/y of each function, for boundary-exit steps
   const prevXSignRef = useRef(new Map()); // Track previous x coordinate signs for y-axis intersection
   const boundaryTriggeredRef = useRef(new Map()); // Track if boundary event was recently triggered to avoid spam
   const yAxisTriggeredRef = useRef(new Map()); // Track if y-axis intersection was recently triggered
@@ -421,7 +423,6 @@ const GraphSonification = () => {
     // Clean up tracking refs for functions that no longer exist
     const currentFunctionIds = new Set(functionDefinitions.map(func => func.id));
 
-    // Clean up prevCursorCoordsRef
     Array.from(prevCursorCoordsRef.current.keys()).forEach(functionId => {
       if (!currentFunctionIds.has(functionId)) {
         prevCursorCoordsRef.current.delete(functionId);
@@ -676,6 +677,7 @@ const GraphSonification = () => {
     if (!cursorCoords) {
       stopAllTones();
       stopPinkNoise();
+      prevCursorCoordsRef.current.clear();
       return;
     }
 
@@ -792,6 +794,8 @@ const GraphSonification = () => {
 
     // Check for landmark intersections
     checkLandmarkIntersections(cursorCoords);
+
+    checkVerticalBoundaryExits(cursorCoords);
 
     // Only start pink noise if there's a negative y value AND not at a boundary
     if (hasNegativeY && !isAtBorder) {
@@ -911,15 +915,16 @@ const GraphSonification = () => {
         stopTone(functionId);
       }
     });
-  }, [cursorCoords, functionDefinitions, graphBounds, stepSize, explorationMode, isOutputOpen, isPreviewing, clarinetOctave]);
+  }, [cursorCoords, functionDefinitions, graphBounds, verticalBoundaryXs, stepSize, explorationMode, isOutputOpen, isPreviewing, clarinetOctave]);
 
   /**
    * Resolve the left/right chart border once per frame and sound the earcon when it
    * is reached, or repeatedly while the user keeps trying to move past it. All
    * cursors share the same x, so a single shared state is enough.
    *
-   * Vertical exits are not treated as borders: a function value leaving the view is
-   * reported by the no_y earcon instead.
+   * Left/right edges are hard cursor borders. Top/bottom exits are different: the
+   * cursor keeps moving in x, no_y reports that y is no longer visible, and a
+   * dedicated earcon can mark a step that crossed the top or bottom edge.
    *
    * During batch playback, suppressEarcon skips chart_border only while the cursor
    * is still on the parked start edge. After chart_border_start has played (cursor
@@ -965,6 +970,55 @@ const GraphSonification = () => {
     }
 
     return edge;
+  };
+
+  /**
+   * Play the top or bottom earcon when a step leaves or re-enters the visible
+   * graph through an x where the function meets that edge of the current view.
+   * Exit and re-entry use different samples. no_y is still handled separately.
+   */
+  const checkVerticalBoundaryExits = (coords) => {
+    if (!coords || coords.length === 0) return;
+
+    let playExitTop = false;
+    let playExitBottom = false;
+    let playEnterTop = false;
+    let playEnterBottom = false;
+    const panX = parseFloat(coords[0].x);
+
+    coords.forEach((coord) => {
+      const functionId = coord.functionId;
+      const x = parseFloat(coord.x);
+      const y = parseFloat(coord.y);
+      const previous = prevCursorCoordsRef.current.get(functionId);
+      const crossings = verticalBoundaryXs?.[functionId] ?? { topXs: [], bottomXs: [] };
+
+      if (previous) {
+        const step = {
+          prevX: previous.x,
+          currX: x,
+          prevY: previous.y,
+          currY: y,
+          bounds: graphBounds,
+          topXs: crossings.topXs,
+          bottomXs: crossings.bottomXs,
+        };
+        const exit = resolveBoundaryExit(step);
+        const enter = resolveBoundaryEnter(step);
+        if (exit.top) playExitTop = true;
+        if (exit.bottom) playExitBottom = true;
+        if (enter.top) playEnterTop = true;
+        if (enter.bottom) playEnterBottom = true;
+      }
+
+      prevCursorCoordsRef.current.set(functionId, { x, y });
+    });
+
+    const pan = calculatePan(panX);
+    if (playExitTop) playAudioSample("y_exit_top", { pan });
+    if (playExitBottom) playAudioSample("y_exit_bottom", { pan });
+    if (playEnterTop) playAudioSample("y_enter_top", { pan });
+    if (playEnterBottom) playAudioSample("y_enter_bottom", { pan });
   };
 
   const checkYAxisIntersectionEvents = (functionId, coords) => {

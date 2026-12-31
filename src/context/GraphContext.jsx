@@ -32,6 +32,9 @@ export const GraphContextProvider = ({ children }) => {
   // board is not ready. Anything that needs a point on the curve should use this rather
   // than evaluating the definition a second time.
   const [evaluateFunctionAt, setEvaluateFunctionAt] = useState(null);
+  // View-dependent x values where each active function meets yMax / yMin.
+  // Rebuilt by GraphView when the view or the definitions change.
+  const [verticalBoundaryXs, setVerticalBoundaryXs] = useState({});
   const [stepSize, setStepSize] = useState(0.25); // Default value 0.5
   const [explorationMode, setExplorationMode] = useState("none"); // "none", "mouse", "keyboard_stepwise", "keyboard_smooth", "batch"
   // Soft toggle for mouse-driven graph exploration (cursor follow + sonification on move).
@@ -191,6 +194,8 @@ export const GraphContextProvider = ({ children }) => {
         setUpdateCursor,
         evaluateFunctionAt,
         setEvaluateFunctionAt,
+        verticalBoundaryXs,
+        setVerticalBoundaryXs,
         stepSize,
         setStepSize,
         explorationMode,

@@ -39,7 +39,31 @@ Plays in background when the function value is negative (y < 0). This audio cue 
 <audio controls style="display: block; margin: auto;"> 
   <source src="earcons/no_y.mp3" type="audio/wav"/>
 </audio>
-Plays when no functions are visible at the current cursor position, when functions go out of bounds, or when encountering discontinuities in functions (such as division by zero or undefined values).
+Plays when no functions are visible at the current cursor position, when functions go out of bounds, or when encountering discontinuities in functions (such as division by zero or undefined values). It continues while a function stays out of view.
+
+**Left View (Top)**
+<audio controls style="display: block; margin: auto;">
+  <source src="earcons/y_exit_top.mp3" type="audio/mpeg"/>
+</audio>
+Plays when an exploration step starts on a visible function value, ends with no visible y, and the step crosses an x where the function meets the top edge of the current chart.
+
+**Left View (Bottom)**
+<audio controls style="display: block; margin: auto;">
+  <source src="earcons/y_exit_bottom.mp3" type="audio/mpeg"/>
+</audio>
+Plays when an exploration step starts on a visible function value, ends with no visible y, and the step crosses an x where the function meets the bottom edge of the current chart.
+
+**Entered View (Top)**
+<audio controls style="display: block; margin: auto;">
+  <source src="earcons/y_enter_top.mp3" type="audio/mpeg"/>
+</audio>
+Plays when an exploration step starts with no visible y, ends on a visible function value, and the step crosses an x where the function meets the top edge of the current chart.
+
+**Entered View (Bottom)**
+<audio controls style="display: block; margin: auto;">
+  <source src="earcons/y_enter_bottom.mp3" type="audio/mpeg"/>
+</audio>
+Plays when an exploration step starts with no visible y, ends on a visible function value, and the step crosses an x where the function meets the bottom edge of the current chart.
 
 ## Landmark Sounds
 

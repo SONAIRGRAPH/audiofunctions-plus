@@ -218,7 +218,7 @@ const PAGES = [
           <ul className="list-disc pl-5 space-y-2 text-descriptions">
             <li>You hear what you see: only the part of the graph that is in view. Press <CommandKeys ids={["show-view-bounds"]} /> to hear which x and y ranges are visible.</li>
             <li>Pitch follows the view: the bottom edge is the lowest tone, the top edge the highest. After zooming or panning, the same value can sound different.</li>
-            <li>Where no graph is drawn at the cursor, there is no tone either, but a short earcon. This happens where the graph runs out of view or the function is not defined.</li>
+            <li>Where no graph is drawn at the cursor, there is no tone either, but a short earcon. This happens where the graph runs out of view or the function is not defined. Leaving or returning to the visible graph through the top or bottom edge has its own cue.</li>
             <li>Zoom with <CommandKeys ids={["zoom-in", "zoom-out"]} />, pan with <CommandKeys ids={["pan-up", "pan-left", "pan-down", "pan-right"]} />, and reset the view with <CommandKeys ids={["reset-view"]} />.</li>
           </ul>
         </Disclosure>
