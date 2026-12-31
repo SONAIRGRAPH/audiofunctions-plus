@@ -5,6 +5,7 @@ import { create, all, forEach } from 'mathjs'
 import { checkMathSpell, transformAssingnments, transformMathConstants, functionDefPiecewiseToString } from "../../utils/parse";
 import { getActiveFunctions, getLandmarksN, getFunctionInstrumentN } from "../../utils/graphObjectOperations";
 import { clampX, boundaryWindows } from "../../utils/boundaryGeometry";
+import { findBoundaryCrossings } from "../../utils/verticalBoundary";
 import { movementDirection, snapToNearestPoi, snapWindow } from "../../utils/snapGeometry";
 import { ensureToneStarted } from "../../utils/toneAudio";
 import { useAnnouncement } from '../../context/AnnouncementContext';
@@ -194,7 +195,7 @@ const GraphView = () => {
   const wrapperRef = useRef(null);
   const graphContainerRef = useRef(null);
   const boardRef = useRef(null);
-  const { functionDefinitions, cursorCoords, setCursorCoords, setInputErrors, graphBounds, PlayFunction, playActiveRef, playSpeedRef, updateCursor, setUpdateCursor, setEvaluateFunctionAt, setPlayFunction, timerRef, stepSize, setExplorationMode, explorationMode, setDiscreteBatchValidStartX, mouseExplorationEnabled, mouseExplorationEnabledRef } = useGraphContext();
+  const { functionDefinitions, cursorCoords, setCursorCoords, setInputErrors, graphBounds, PlayFunction, playActiveRef, playSpeedRef, updateCursor, setUpdateCursor, evaluateFunctionAt, setEvaluateFunctionAt, setVerticalBoundaryXs, setPlayFunction, timerRef, stepSize, setExplorationMode, explorationMode, setDiscreteBatchValidStartX, mouseExplorationEnabled, mouseExplorationEnabledRef } = useGraphContext();
   const { announce } = useAnnouncement();
   const { getInstrumentByName } = useInstruments();
   let endpoints = [];
@@ -672,8 +673,9 @@ const GraphView = () => {
             const y = board.jc.snippet(parsedExpr, true, "x", true)(snappedX);
             // Coordinates are published at full precision: rounding them here used to
             // make them coarser than the border detection window at close zoom levels.
-            // Consumers round for display. y is deliberately left unclamped, vertical
-            // exits are reported by the no_y earcon instead.
+            // Consumers round for display. y is deliberately left unclamped: leaving
+            // the view still raises no_y, and a step that crosses the top or bottom
+            // edge can also raise the matching boundary earcon.
             if (typeof y === 'number' && !isNaN(y) && isFinite(y)) {
               // Show cursor and update position
               cursor.show();
@@ -1054,6 +1056,24 @@ const GraphView = () => {
       JXG.JSXGraph.freeBoard(board);
     };
   }, [functionDefinitions, graphBounds, PlayFunction.active, PlayFunction.source, stepSize, lineWidthScale]);
+
+  // Rebuild the x values where each active function meets the current top or
+  // bottom edge. Pan, zoom, and definition changes all move those points.
+  useEffect(() => {
+    if (!evaluateFunctionAt) {
+      setVerticalBoundaryXs({});
+      return;
+    }
+
+    const next = {};
+    getActiveFunctions(functionDefinitions).forEach((func) => {
+      next[func.id] = findBoundaryCrossings(
+        (x) => evaluateFunctionAt(func.id, x),
+        graphBounds
+      );
+    });
+    setVerticalBoundaryXs(next);
+  }, [evaluateFunctionAt, functionDefinitions, graphBounds, setVerticalBoundaryXs]);
 
   // Update playActiveRef when PlayFunction.active changes
   useEffect(() => {

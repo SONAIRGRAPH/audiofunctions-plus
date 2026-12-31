@@ -203,6 +203,8 @@ class AudioSampleManager {
       'chart_border': 'chart_border.mp3',
       'chart_border_start': 'chart_border_start.mp3',
       'no_y': 'no_y.mp3',
+      'y_exit_top': 'y_exit_top.mp3',
+      'y_exit_bottom': 'y_exit_bottom.mp3',
       'y_axis_intersection': 'y-axis-intersection.wav',
       'deny': 'deny.wav',
       'notification': 'notification.mp3',
